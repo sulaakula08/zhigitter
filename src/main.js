@@ -2,29 +2,36 @@ import '@fontsource-variable/unbounded';
 import '@fontsource-variable/onest';
 import './styles.css';
 import {
-  createIcons, Code, HardHat, Stethoscope, BookOpen, Briefcase, Palette, House, Compass, Calculator, Route,
-  CircleCheck, Sun, Moon, ArrowRight, ArrowLeft, ArrowUpRight, Clock, MapPin, Wifi, WifiOff, ShieldCheck, Users,
+  createIcons, Code, HardHat, Stethoscope, BookOpen, Briefcase, Palette, House, Compass, Route,
+  CircleCheck, Sun, Moon, ArrowRight, ArrowLeft, ArrowUpRight, Clock, MapPin, WifiOff, ShieldCheck, Users,
   MessageCircle, Copy, Sparkles, Check, X, Info, Trash2, Download, Flag, Send, Lock, Coins, Smartphone, Languages,
-  TrendingUp, Monitor, PartyPopper, Heart, Plane,
+  TrendingUp, Monitor, PartyPopper, Heart, Plane, TriangleAlert, Gift, Phone, Building2, Wallet, Rocket, Store,
+  RefreshCw, Calendar, Bot,
 } from 'lucide';
 import { animate, inView, stagger } from 'motion';
 import confetti from 'canvas-confetti';
 import { t, getLang, setLang, L, SUS_Q } from './i18n.js';
-import { FIELDS, TYPES, OPPS, SLOTS, PATHS, FIELD_SALARY, CITY, DATA_DATE } from './data.js';
-import { rankOpps, calcCities, susScore, requestCode } from './logic.js';
+import {
+  FIELDS, TYPES, OPPS, SLOTS, PATHS, DATA_DATE, SKILLS, SKILL_KZ, VACANCIES, LEVELS, SCHEDULES, MARKET, CITY,
+  AMBASSADORS, PROGRAMS,
+} from './data.js';
+import {
+  rankOpps, rankVacancies, cashflow, careerTrack, checkPrograms, localPlan, missingSkill, validateAiPlan,
+  susScore, requestCode,
+} from './logic.js';
 
 const ICONS = {
-  Code, HardHat, Stethoscope, BookOpen, Briefcase, Palette, House, Compass, Calculator, Route, CircleCheck, Sun, Moon,
-  ArrowRight, ArrowLeft, ArrowUpRight, Clock, MapPin, Wifi, WifiOff, ShieldCheck, Users, MessageCircle, Copy, Sparkles,
+  Code, HardHat, Stethoscope, BookOpen, Briefcase, Palette, House, Compass, Route, CircleCheck, Sun, Moon,
+  ArrowRight, ArrowLeft, ArrowUpRight, Clock, MapPin, WifiOff, ShieldCheck, Users, MessageCircle, Copy, Sparkles,
   Check, X, Info, Trash2, Download, Flag, Send, Lock, Coins, Smartphone, Languages, TrendingUp, Monitor, PartyPopper,
-  Heart, Plane,
+  Heart, Plane, TriangleAlert, Gift, Phone, Building2, Wallet, Rocket, Store, RefreshCw, Calendar, Bot,
 };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 document.documentElement.classList.add('js');
 
 /* ================= Хранилище: только localStorage, без сервера ================= */
-const KEY = 'mumkin:v1';
-const blank = () => ({ profile: null, before: null, after: null, steps: [], sus: null, reports: 0 });
+const KEY = 'mumkin:v2';
+const blank = () => ({ profile: null, before: null, after: null, steps: [], sus: null, reports: 0, plan: null });
 let S = (() => { try { return { ...blank(), ...JSON.parse(localStorage.getItem(KEY)) }; } catch { return blank(); } })();
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 
@@ -43,7 +50,17 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const i = (name) => `<i data-lucide="${name}"></i>`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => new Intl.NumberFormat('ru-RU').format(n);
+/** Сумма в тыс. ₸ → «340 тыс. ₸» или «1,8 млн ₸» */
+const money = (k, sign = false) => {
+  const s = sign && k > 0 ? '+' : k < 0 ? '−' : '';
+  const a = Math.abs(k);
+  return a >= 1000 ? `${s}${(a / 1000).toFixed(1).replace('.', ',')} ${t('mln')}` : `${s}${fmt(a)} ${t('thousand')}`;
+};
+const skillName = (s) => (getLang() === 'kz' ? SKILL_KZ[s] || s : s);
 const opp = (id) => OPPS.find((o) => o.id === id);
+const vac = (id) => VACANCIES.find((v) => v.id === id);
+const amb = (id) => AMBASSADORS.find((a) => a.id === id);
+const TR = { t, L, skill: skillName };
 
 function toast(text, icon = 'check') {
   $('.toast')?.remove();
@@ -78,12 +95,39 @@ function sheet(html, onMount) {
   onMount?.(bg, close);
 }
 
+/** Окно «сообщение готово»: текст, копирование, «Я отправил(а)» → шаг в «Моих шагах». */
+function messageSheet({ title, text, contact, step }) {
+  const enc = encodeURIComponent(text);
+  const links = contact
+    ? `${contact.telegram ? `<a class="btn btn-ghost" target="_blank" rel="noopener" href="https://t.me/${contact.telegram}?text=${enc}">${i('send')}${t('open_tg')}</a>` : ''}
+       ${contact.whatsapp ? `<a class="btn btn-ghost" target="_blank" rel="noopener" href="https://wa.me/${contact.whatsapp}?text=${enc}">${i('message-circle')}${t('open_wa')}</a>` : ''}`
+    : `<div class="note" style="font-size:14px">${i('info')}<p>${t('demo_contact')}</p></div>`;
+  sheet(`
+    <h3 class="display">${title || t('msg_title')}</h3>
+    <p class="muted" style="margin:0;font-size:14px">${i('lock')} ${t('msg_sub')}</p>
+    <div class="msg-box">${esc(text)}</div>
+    <div class="stack" style="margin-top:22px">
+      <button class="btn btn-ghost" data-copy>${i('copy')}${t('copy')}</button>
+      ${links}
+      <button class="btn btn-primary" data-sent>${i('circle-check')}${t('sent')}</button>
+    </div>`, (bg, close) => {
+    bg.querySelector('[data-copy]').onclick = () => copyText(text);
+    bg.querySelector('[data-sent]').onclick = () => {
+      S.steps.unshift({ ...step, status: 'sent', at: Date.now() });
+      save(); close(); updateBadge();
+      toast(t('st_sent'), 'send');
+      location.hash = '#/steps';
+    };
+  });
+}
+
+const profileOr = (field) => S.profile || { course: 1, field, skills: [] };
+
 /* ================= Общие куски разметки ================= */
 const typeTag = (type) => `<span class="tag ${TYPES[type].color}">${L(TYPES[type])}</span>`;
+const reasonsHtml = (rs) => (rs?.length ? `<div class="reasons">${rs.map((r) => `<span>${i('check')}${t('r_' + r)}</span>`).join('')}</div>` : '');
 
 function oppCard(o, match) {
-  const reasons = match?.reasons?.length
-    ? `<div class="reasons">${match.reasons.map((r) => `<span>${i('check')}${t('r_' + r)}</span>`).join('')}</div>` : '';
   return `<a class="card reveal" href="#/opp/${o.id}">
     <div class="card-top">${typeTag(o.type)}${match ? `<span class="score">${match.score}%</span>` : ''}</div>
     <div><h3>${L(o.title)}</h3><div class="org">${L(o.org)}</div></div>
@@ -92,8 +136,35 @@ function oppCard(o, match) {
       <span>${i(o.format === 'online' ? 'monitor' : 'map-pin')}${o.format === 'online' ? t('online') : L(o.district)}</span>
       ${o.stipend ? `<span>${i('coins')}${fmt(o.stipend)} ${t('tenge')}</span>` : ''}
     </div>
-    ${reasons}
+    ${reasonsHtml(match?.reasons)}
   </a>`;
+}
+
+function vacCard(v, match) {
+  return `<div class="card vac-card reveal">
+    <div class="card-top"><span class="tag ${v.level === 'intern' ? 'lime' : v.level === 'lead' ? 'violet' : 'sky'}">${L(LEVELS[v.level])}</span>${match ? `<span class="score">${match.score}%</span>` : ''}</div>
+    <div><h3>${L(v.title)}</h3><div class="org">${i('building-2')} ${L(v.company)}</div></div>
+    <div class="vac-salary">${fmt(v.salary)} <small>${t('thousand')} / ${t('k_month')}</small></div>
+    <div class="meta"><span>${i('clock')}${L(SCHEDULES[v.schedule])}</span><span>${i('calendar')}${v.posted}</span></div>
+    <div class="reasons">${v.skills.map((s) => `<span class="${match?.common?.includes(s) ? 'hit' : ''}">${skillName(s)}</span>`).join('')}</div>
+    ${reasonsHtml(match?.reasons?.filter((r) => r !== 'field'))}
+    <button class="btn btn-ghost btn-sm" data-apply="${v.id}">${i('send')}${t('apply')}</button>
+  </div>`;
+}
+
+function bindApply(root) {
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-apply]');
+    if (!b) return;
+    const v = vac(b.dataset.apply);
+    const p = profileOr(v.field);
+    const code = requestCode();
+    const text = t('vac_msg', {
+      title: L(v.title), course: p.course, field: L(FIELDS[p.field]),
+      skills: (p.skills?.length ? p.skills : v.skills).map(skillName).join(', '), code,
+    });
+    messageSheet({ text, contact: null, step: { kind: 'vac', id: v.id, code } });
+  });
 }
 
 /* ================= Экраны ================= */
@@ -101,7 +172,7 @@ const views = {};
 
 views.home = () => {
   const words = Object.values(TYPES).map(L).concat(Object.values(FIELDS).map(L));
-  const sample = OPPS.slice(0, 3);
+  const sample = [OPPS[0], OPPS[1], OPPS[2]];
   return `
   <section class="hero">
     <div class="blob b1"></div><div class="blob b2"></div>
@@ -112,7 +183,7 @@ views.home = () => {
         <p class="lead">${t('hero_sub')}</p>
         <div class="hero-ctas">
           <a class="btn btn-lime" href="#/start">${i('sparkles')}${t('cta_start')}${i('arrow-right')}</a>
-          <a class="btn btn-ghost" href="#/calc">${i('calculator')}${t('cta_calc')}</a>
+          <a class="btn btn-ghost" href="#/vacancies">${i('briefcase')}${t('nav_vac')}</a>
         </div>
         <div class="chips">
           <span class="chip">${i('lock')}${t('chip_noreg')}</span>
@@ -140,20 +211,20 @@ views.home = () => {
 
   <section class="section wrap">
     <div class="bento">
-      <a class="tile violet wide tall reveal" href="#/opps">
+      <a class="tile lime wide tall reveal" href="${S.profile ? '#/analysis' : '#/start'}">
         <span class="go">${i('arrow-up-right')}</span>
-        <div><div class="big" data-count="${OPPS.length}">${OPPS.length}</div><p>${t('bento_opps_d')}</p></div>
-        <h3>${t('bento_opps')}</h3>
+        ${i('wallet')}
+        <div><h3 style="font-size:22px">${t('bento_an')}</h3><p>${t('bento_an_d')}</p></div>
       </a>
-      <a class="tile lime wide reveal" href="#/calc">
+      <a class="tile violet wide reveal" href="#/vacancies">
         <span class="go">${i('arrow-up-right')}</span>
-        ${i('coins')}
-        <div><h3>${t('bento_calc')}</h3><p>${t('bento_calc_d')}</p></div>
+        <div><div class="big" data-count="${VACANCIES.length}">${VACANCIES.length}</div><p>${t('bento_vac_d')}</p></div>
+        <h3>${t('bento_vac')}</h3>
       </a>
-      <a class="tile reveal" href="#/paths">
+      <a class="tile reveal" href="#/opps">
         <span class="go">${i('arrow-up-right')}</span>
-        <div class="big" style="color:var(--accent)">3</div>
-        <div><h3>${t('bento_paths')}</h3><p>${t('bento_paths_d')}</p></div>
+        <div class="big" style="color:var(--accent)">${OPPS.length}</div>
+        <div><h3>${t('bento_opps')}</h3><p>${t('bento_opps_d')}</p></div>
       </a>
       <a class="tile coral reveal" href="#/steps">
         <span class="go">${i('arrow-up-right')}</span>
@@ -175,13 +246,14 @@ views.home.after = () => {
   animate('.sticker', { opacity: [0, 1], scale: [0.85, 1] }, { delay: stagger(0.12, { startDelay: 0.25 }), duration: 0.5 });
 };
 
-/* ---------- Квиз (6 шагов) ---------- */
+/* ---------- Шаг 1. Анкета без регистрации (6 коротких шагов, ~30 секунд) ---------- */
 let qStep = 0;
 let draft = null;
 const QN = 6;
 views.start = () => {
-  draft ??= S.profile ? { ...S.profile, types: [...S.profile.types] } : { field: null, course: null, hours: null, format: null, types: [] };
-  draft.before ??= S.before;
+  draft ??= S.profile
+    ? { ...S.profile, skills: [...S.profile.skills], before: S.before }
+    : { field: null, skills: [], course: null, ownHousing: null, priority: null, before: S.before };
   const opt = (on, attrs, inner) => `<button class="opt ${on ? 'on' : ''}" ${attrs}>${inner}</button>`;
   let body = '';
   let ok = false;
@@ -190,21 +262,22 @@ views.start = () => {
       opt(draft.field === k, `data-set="field" data-v="${k}"`, `<span class="ico">${i(f.icon)}</span>${L(f)}`)).join('')}</div>`;
     ok = !!draft.field;
   } else if (qStep === 1) {
+    body = `<h2 class="display">${t('qs')}</h2><p class="muted">${t('qs_hint')}</p><div class="options chips-opts">${SKILLS[draft.field].map((s) =>
+      opt(draft.skills.includes(s), `data-skill="${esc(s)}"`, skillName(s))).join('')}</div>`;
+    ok = true;
+  } else if (qStep === 2) {
     body = `<h2 class="display">${t('q2')}</h2><p class="muted">${t('college')}</p><div class="options cols2">${[1, 2, 3, 4].map((c) =>
       opt(draft.course === c, `data-set="course" data-v="${c}"`, `<span class="big">${c}</span>${t('course')}`)).join('')}</div>`;
     ok = !!draft.course;
-  } else if (qStep === 2) {
-    body = `<h2 class="display">${t('q3')}</h2><div class="options cols2">${[2, 5, 10, 20].map((h) =>
-      opt(draft.hours === h, `data-set="hours" data-v="${h}"`, `<span class="big">${h === 20 ? '20+' : h}</span>${t('h')}`)).join('')}</div>`;
-    ok = !!draft.hours;
   } else if (qStep === 3) {
-    body = `<h2 class="display">${t('q4')}</h2><div class="options cols3">${[['offline', 'map-pin'], ['online', 'monitor'], ['any', 'sparkles']].map(([k, ic]) =>
-      opt(draft.format === k, `data-set="format" data-v="${k}"`, `<span class="ico">${i(ic)}</span>${t('f_' + k)}`)).join('')}</div>`;
-    ok = !!draft.format;
+    body = `<h2 class="display">${t('qh')}</h2><div class="options cols2">
+      ${opt(draft.ownHousing === true, 'data-set="ownHousing" data-v="true"', `<span class="ico">${i('house')}</span>${t('qh_yes')}`)}
+      ${opt(draft.ownHousing === false, 'data-set="ownHousing" data-v="false"', `<span class="ico">${i('building-2')}</span>${t('qh_no')}`)}</div>`;
+    ok = draft.ownHousing !== null;
   } else if (qStep === 4) {
-    body = `<h2 class="display">${t('q5')}</h2><p class="muted">${t('q5_hint')}</p><div class="options cols2">${Object.entries(TYPES).map(([k, ty]) =>
-      opt(draft.types.includes(k), `data-toggle="${k}"`, `<span class="tag ${ty.color}">${L(ty)}</span>`)).join('')}</div>`;
-    ok = draft.types.length > 0;
+    body = `<h2 class="display">${t('qp')}</h2><div class="options">${[['money', 'wallet'], ['growth', 'rocket'], ['business', 'store']].map(([k, ic]) =>
+      opt(draft.priority === k, `data-set="priority" data-v="${k}"`, `<span class="ico">${i(ic)}</span><span><b>${t('pr_' + k)}</b><br><small class="muted">${t(`pr_${k}_d`)}</small></span>`)).join('')}</div>`;
+    ok = !!draft.priority;
   } else {
     body = `<h2 class="display">${t('q6')}</h2><p class="muted">${t('q6_hint')}</p><div class="options cols2">${[0, 1, 2, 3].map((n) =>
       opt(draft.before === n, `data-set="before" data-v="${n}"`, `<span class="big">${n === 3 ? '3+' : n}</span>`)).join('')}</div>`;
@@ -216,7 +289,7 @@ views.start = () => {
     <div class="q-body">${body}</div>
     <div class="quiz-nav">
       <button class="btn btn-ghost" data-q="back" ${qStep === 0 ? 'disabled' : ''}>${i('arrow-left')}${t('back')}</button>
-      <button class="btn btn-primary" data-q="next" ${ok ? '' : 'disabled'}>${qStep === QN - 1 ? t('done') : t('next')}${i('arrow-right')}</button>
+      <button class="btn btn-primary" data-q="next" ${ok ? '' : 'disabled'}>${qStep === 1 && !draft.skills.length ? t('skip') : qStep === QN - 1 ? t('done') : t('next')}${i('arrow-right')}</button>
     </div>
   </div>`;
 };
@@ -225,36 +298,289 @@ views.start.after = (root) => {
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.set) { const v = b.dataset.v; draft[b.dataset.set] = isNaN(+v) ? v : +v; if (qStep < QN - 1) { qStep++; } render(); }
-    else if (b.dataset.toggle) { const k = b.dataset.toggle; draft.types = draft.types.includes(k) ? draft.types.filter((x) => x !== k) : [...draft.types, k]; render(); }
-    else if (b.dataset.q === 'back') { qStep = Math.max(0, qStep - 1); render(); }
+    if (b.dataset.set) {
+      const raw = b.dataset.v;
+      const v = raw === 'true' ? true : raw === 'false' ? false : isNaN(+raw) ? raw : +raw;
+      if (b.dataset.set === 'field' && v !== draft.field) draft.skills = [];
+      draft[b.dataset.set] = v;
+      if (qStep < QN - 1) qStep++;
+      render();
+    } else if (b.dataset.skill) {
+      const s = b.dataset.skill;
+      draft.skills = draft.skills.includes(s) ? draft.skills.filter((x) => x !== s) : [...draft.skills, s];
+      render();
+    } else if (b.dataset.q === 'back') { qStep = Math.max(0, qStep - 1); render(); }
     else if (b.dataset.q === 'next') {
       if (qStep < QN - 1) { qStep++; render(); return; }
       const { before, ...profile } = draft;
-      S.profile = profile; S.before = before; save();
+      S.profile = profile; S.before = before; S.plan = null; save();
       draft = null; qStep = 0;
-      location.hash = '#/match';
+      location.hash = '#/analysis';
     }
   });
 };
 
-/* ---------- Подборка ---------- */
-views.match = () => {
-  if (!S.profile) return `<div class="wrap page-head"><div class="empty">${i('sparkles')}<p>${t('no_profile')}</p><a class="btn btn-lime" href="#/start">${t('cta_start')}${i('arrow-right')}</a></div></div>`;
-  const ranked = rankOpps(OPPS, S.profile).slice(0, 6);
-  return `<div class="wrap">
-    <div class="page-head"><span class="eyebrow">${L(FIELDS[S.profile.field])} · ${S.profile.course} ${t('course')}</span>
-      <h1 class="display">${t('match_title')}</h1><p>${t('match_sub')}</p>
-      <a class="btn btn-ghost btn-sm" style="margin-top:14px" href="#/start">${t('match_edit')}</a></div>
-    <div class="grid-cards">${ranked.map((m) => oppCard(m.opp, m)).join('')}</div>
+/* ---------- Шаги 2–4. Анализ: «Реальность vs Мегаполис», план, реальное действие ---------- */
+let horizon = 1;
+let shareRent = false;
+let aiLoading = false;
+
+function analysisCtx(p) {
+  const market = MARKET[p.field];
+  const cf = cashflow(market, CITY, p, { shareRent });
+  const track = careerTrack(market);
+  const vacs = rankVacancies(VACANCIES, p);
+  const opps = rankOpps(OPPS, p);
+  const ambassador = AMBASSADORS.find((a) => a.field === p.field);
+  const juniorCount = VACANCIES.filter((v) => v.field === p.field && (v.level === 'intern' || v.level === 'junior')).length;
+  return {
+    market, cf, track, vacs, opps, amb: ambassador, juniorCount, growth: market.krg.growth,
+    topSkill: missingSkill(VACANCIES, p.field, p.skills), programs: checkPrograms(p),
+  };
+}
+const planKey = (p) => JSON.stringify([p, getLang(), shareRent]);
+
+/** Запрос плана у ИИ (серверная функция /api/plan). Любая ошибка → остаётся план по правилам. */
+async function fetchAiPlan(p, ctx) {
+  if (aiLoading || !navigator.onLine) return;
+  aiLoading = true;
+  const key = planKey(p);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 45000);
+  try {
+    const payload = {
+      lang: getLang(),
+      profile: { field: L(FIELDS[p.field]), skills: p.skills, course: p.course, ownHousing: p.ownHousing, priority: p.priority },
+      numbers: {
+        currency: 'тыс. тенге в месяц', karaganda: { salary: ctx.cf.krg.salary, monthlyLeft: ctx.cf.krg.monthly, left1y: ctx.cf.krg.y1, left3y: ctx.cf.krg.y3 },
+        astana: { salary: ctx.cf.ast.salary, monthlyLeft: ctx.cf.ast.monthly, left1y: ctx.cf.ast.y1, left3y: ctx.cf.ast.y3 },
+        track: ctx.track, missingSkill: ctx.topSkill?.skill,
+      },
+      programs: ctx.programs.map((x) => ({ name: L(PROGRAMS[x.id]), status: x.status })),
+      opportunities: ctx.opps.slice(0, 3).map((x) => ({ title: L(x.opp.title), org: L(x.opp.org), type: x.opp.type })),
+      vacancies: ctx.vacs.slice(0, 8).map((x) => ({ id: x.vac.id, title: L(x.vac.title), company: L(x.vac.company), salary: x.vac.salary, level: x.vac.level, schedule: x.vac.schedule })),
+      ambassador: ctx.amb ? { name: L(ctx.amb.name), story: L(ctx.amb.story) } : null,
+    };
+    const r = await fetch('/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: ctrl.signal });
+    if (!r.ok) throw new Error('http ' + r.status);
+    const plan = validateAiPlan(await r.json(), VACANCIES.map((v) => v.id));
+    if (plan && planKey(S.profile) === key) {
+      // ИИ выбрал меньше 3 вакансий — добираем лучшими из нашего подбора
+      for (const x of ctx.vacs) { if (plan.vacancyIds.length >= 3) break; if (!plan.vacancyIds.includes(x.vac.id)) plan.vacancyIds.push(x.vac.id); }
+      S.plan = { key, ...plan }; save();
+    }
+  } catch { /* сеть/ключ/ответ — оставляем план по правилам */ }
+  finally {
+    clearTimeout(timer);
+    aiLoading = false;
+    if (location.hash.startsWith('#/analysis')) render({ keepScroll: true });
+  }
+}
+
+views.analysis = () => {
+  const p = S.profile;
+  if (!p) return `<div class="wrap page-head"><div class="empty">${i('sparkles')}<p>${t('no_profile')}</p><a class="btn btn-lime" href="#/start">${t('cta_start')}${i('arrow-right')}</a></div></div>`;
+  const ctx = analysisCtx(p);
+  const { cf, track } = ctx;
+  if (!S.plan || S.plan.key !== planKey(p)) {
+    // Сразу показываем план по правилам, параллельно просим ИИ улучшить его
+    S.plan = { key: planKey(p), ...localPlan(p, ctx, TR) }; save();
+    queueMicrotask(() => fetchAiPlan(p, ctx));
+  }
+  const plan = S.plan;
+  const hKey = horizon === 1 ? 'y1' : 'y3';
+  const hLabel = t(horizon === 1 ? 'h_1' : 'h_3');
+  const diff = horizon === 1 ? cf.diff1 : cf.diff3;
+  const maxAbs = Math.max(Math.abs(cf.krg[hKey]), Math.abs(cf.ast[hKey]), 1);
+  const cityCard = (k) => {
+    const c = cf[k];
+    return `<div class="city-card ${k} ${(k === 'krg') === diff >= 0 ? 'win' : ''}">
+      <div class="city-name">${i(k === 'krg' ? 'house' : 'plane')}${L(CITY[k])}</div>
+      <div class="city-total">${money(c[hKey], true)}</div>
+      <div class="muted city-sub">${t('k_total', { h: hLabel })}</div>
+      <div class="bar"><i style="width:${(Math.max(c[hKey], 0) / maxAbs) * 100}%"></i></div>
+      <ul class="breakdown-list">
+        <li><span>${t('k_salary')}</span><b>${fmt(c.salary)}</b></li>
+        ${['rent', 'utilities', 'transport', 'food'].map((x) => `<li><span>${t('k_' + x)}</span><b>${x === 'rent' && k === 'krg' && p.ownHousing ? t('own_home') : '−' + fmt(c.costs[x])}</b></li>`).join('')}
+        <li class="sum"><span>${t('k_month')}</span><b>${money(c.monthly, true)}</b></li>
+      </ul>
+    </div>`;
+  };
+  const vacsNow = plan.vacancyIds.map(vac).filter(Boolean);
+  const topOpp = ctx.opps[0]?.opp;
+  const a = ctx.amb;
+  return `<div class="wrap analysis">
+    <div class="page-head">
+      <span class="eyebrow">${L(FIELDS[p.field])} · ${p.course} ${t('course')} · ${t('pr_' + p.priority)}</span>
+      <h1 class="display">${t('an_title')}</h1><p>${t('an_sub')}</p>
+      <a class="btn btn-ghost btn-sm" style="margin-top:14px" href="#/start">${t('match_edit')}</a>
+    </div>
+
+    <section class="panel reveal">
+      <div class="panel-head">
+        <h2 class="display h2s">${i('wallet')} ${t('net_title')}</h2>
+        <div class="seg" role="group"><button data-h="1" class="${horizon === 1 ? 'on' : ''}">${t('h_1')}</button><button data-h="3" class="${horizon === 3 ? 'on' : ''}">${t('h_3')}</button></div>
+      </div>
+      <p class="muted small">${t('net_hint')} · ${t('per_month')}</p>
+      <div class="city-grid">${cityCard('krg')}${cityCard('ast')}</div>
+      <div class="verdict">${i('sparkles')}<b>${t(diff >= 0 ? 'verdict_krg' : 'verdict_ast', { h: hLabel, sum: money(Math.abs(diff)) })}</b></div>
+      <label class="switch">${t('share_rent')}<input type="checkbox" data-share ${shareRent ? 'checked' : ''}></label>
+    </section>
+
+    <section class="panel reveal">
+      <h2 class="display h2s">${i('trending-up')} ${t('track_title')}</h2>
+      <div class="cmp">
+        <div class="cmp-row head"><span></span><span>${L(CITY.krg)}</span><span>${L(CITY.ast)}</span></div>
+        ${[['tr_open', track.openKrg, track.openAst], ['tr_pervac', track.perVacKrg, track.perVacAst], ['tr_lead', track.perLeadKrg, track.perLeadAst], ['tr_years', track.leadYearsKrg, track.leadYearsAst]]
+          .map(([k, a1, b1]) => `<div class="cmp-row"><span>${t(k)}</span><b>${fmt(a1)}</b><b>${fmt(b1)}</b></div>`).join('')}
+      </div>
+      <div class="verdict alt">${i('rocket')}<b>${t('tr_x', { x: String(track.leadCompetitionX).replace('.', ',') })}</b></div>
+      <p class="muted small">${t('tr_emp', { n: track.employers })}</p>
+      <h3 style="margin:18px 0 10px">${t('paths_in')}</h3>
+      <div class="paths-mini">${PATHS[p.field].map((x, n) => `<div class="pm"><span class="n">${n + 1}</span><span>${L(x)}</span><b>${fmt(x.salary)}</b></div>`).join('')}</div>
+    </section>
+
+    <section class="panel reveal">
+      <h2 class="display h2s">${i('gift')} ${t('ben_title')}</h2>
+      <div class="progs">${ctx.programs.map((x) => `<div class="prog ${x.status}">
+        <span class="st">${t('st_' + x.status)}</span>
+        <div><b>${L(PROGRAMS[x.id])}</b><p>${t(x.why)}</p><small class="muted">${L(PROGRAMS[x.id].what)}</small></div></div>`).join('')}</div>
+      <p class="muted small">${i('info')} ${t('ben_check', { link: 'gov.kz / enbek.kz' })}</p>
+    </section>
+
+    <section class="panel reveal">
+      <div class="panel-head">
+        <h2 class="display h2s">${i('calendar')} ${t('plan_title')}</h2>
+        <span class="src ${plan.source}">${i(plan.source === 'ai' ? 'bot' : 'check')}${aiLoading ? t('plan_loading') : t(plan.source === 'ai' ? 'plan_ai' : 'plan_rules')}</span>
+      </div>
+      <ol class="timeline">${plan.months.map((m) => `<li><div class="tl-title">${esc(m.title)}</div><ul>${m.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></li>`).join('')}</ol>
+      ${plan.source === 'rules' && !aiLoading ? `<button class="btn btn-ghost btn-sm" data-ai>${i('refresh-cw')}${t('plan_retry')}</button>` : ''}
+      <h3 style="margin:22px 0 10px">${i('triangle-alert')} ${t('risk_title')}</h3>
+      <div class="risks">${plan.risks.map((r) => `<div class="risk"><p>${esc(r.risk)}</p><p class="fix"><b>${t('risk_fix')}:</b> ${esc(r.fix)}</p></div>`).join('')}</div>
+    </section>
+
+    <section class="section">
+      <div class="row-head"><h2 class="display h2s">${i('briefcase')} ${t('vac_now')}</h2><a class="back-link" href="#/vacancies">${t('all_vac')}${i('arrow-right')}</a></div>
+      <div class="grid-cards">${vacsNow.map((v) => vacCard(v, ctx.vacs.find((x) => x.vac.id === v.id))).join('')}</div>
+    </section>
+
+    <section class="section action-block reveal">
+      <h2 class="display">${t('act_title')}</h2>
+      <p class="muted">${t('act_sub')}</p>
+      <div class="actions2">
+        ${a ? `<div class="act act-a">
+          <span class="eyebrow">${t('act_a')}</span>
+          <div class="amb"><span class="ava">${L(a.name)[0]}</span><div><b>${L(a.name)}</b><p>${L(a.story)}</p></div></div>
+          <p class="muted small">${t('act_a_d')}</p>
+          <button class="btn btn-lime btn-block" data-book="${a.id}">${i('phone')}${t('book')}</button>
+        </div>` : ''}
+        ${topOpp ? `<div class="act act-b">
+          <span class="eyebrow">${t('act_b')}</span>
+          <div>${typeTag(topOpp.type)}<h3>${L(topOpp.title)}</h3><p class="muted">${L(topOpp.org)} · ${topOpp.hours} ${t('hours')}</p></div>
+          <p class="muted small">${t('act_b_d')}</p>
+          <a class="btn btn-primary btn-block" href="#/opp/${topOpp.id}">${i('arrow-right')}${t('choose_slot')}</a>
+        </div>` : ''}
+      </div>
+    </section>
+
+    <section class="section"><div class="panel">
+      <span class="eyebrow">${t('check_t')}</span>
+      <p style="font-weight:700;font-size:18px;margin:8px 0 12px">${t('check_q')}</p>
+      <div class="likert" style="grid-template-columns:repeat(4,1fr)">${[0, 1, 2, 3].map((n) => `<button class="${S.after === n ? 'on' : ''}" data-after="${n}">${n === 3 ? '3+' : n}</button>`).join('')}</div>
+    </div></section>
   </div>`;
+};
+views.analysis.after = (root) => {
+  bindApply(root);
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.h) { horizon = +b.dataset.h; render({ keepScroll: true }); }
+    if (b.dataset.after) { S.after = +b.dataset.after; save(); render({ keepScroll: true }); toast(t('check_ok'), 'trending-up'); }
+    if (b.dataset.ai !== undefined) { fetchAiPlan(S.profile, analysisCtx(S.profile)); render({ keepScroll: true }); }
+    if (b.dataset.book) openBooking(amb(b.dataset.book));
+  });
+  root.addEventListener('change', (e) => {
+    if (e.target.matches('[data-share]')) { shareRent = e.target.checked; render({ keepScroll: true }); }
+  });
+};
+
+function openBooking(a) {
+  const p = profileOr(a.field);
+  const code = requestCode();
+  let slot = a.slots[0];
+  let ch = 'tg';
+  const msg = () => t('amb_msg', { name: L(a.name).split(',')[0], course: p.course, field: L(FIELDS[p.field]), slot: L(SLOTS[slot]), channel: t('ch_' + ch), code });
+  sheet(`
+    <h3 class="display">${t('book_title')}</h3>
+    <div class="amb" style="margin:12px 0"><span class="ava">${L(a.name)[0]}</span><div><b>${L(a.name)}</b><p>${L(a.story)}</p></div></div>
+    <b>${t('choose_slot')}</b>
+    <div class="slots" style="margin:8px 0 14px">${a.slots.map((s, n) => `<button class="slot ${n === 0 ? 'on' : ''}" data-s="${s}">${L(SLOTS[s])}</button>`).join('')}</div>
+    <b>${t('channel')}</b>
+    <div class="slots" style="margin:8px 0 6px">${['tg', 'wa', 'call'].map((c, n) => `<button class="slot ${n === 0 ? 'on' : ''}" data-c="${c}">${t('ch_' + c)}</button>`).join('')}</div>
+    <div class="msg-box" data-msg>${esc(msg())}</div>
+    <div class="stack" style="margin-top:22px">
+      <button class="btn btn-ghost" data-copy>${i('copy')}${t('copy')}</button>
+      <div class="note" style="font-size:14px">${i('info')}<p>${t('demo_contact')}</p></div>
+      <button class="btn btn-primary" data-sent>${i('circle-check')}${t('sent')}</button>
+    </div>`, (bg, close) => {
+    bg.addEventListener('click', (e) => {
+      const s = e.target.closest('[data-s],[data-c]');
+      if (!s) return;
+      if (s.dataset.s) slot = s.dataset.s; else ch = s.dataset.c;
+      $$(s.dataset.s ? '[data-s]' : '[data-c]', bg).forEach((x) => x.classList.toggle('on', x === s));
+      bg.querySelector('[data-msg]').textContent = msg();
+    });
+    bg.querySelector('[data-copy]').onclick = () => copyText(msg());
+    bg.querySelector('[data-sent]').onclick = () => {
+      S.steps.unshift({ kind: 'amb', id: a.id, slot, code, status: 'sent', at: Date.now() });
+      save(); close(); updateBadge(); toast(t('st_sent'), 'send'); location.hash = '#/steps';
+    };
+  });
+}
+
+/* ---------- Вакансии ---------- */
+let vField = null;
+let vLevel = 'all';
+let vSort = 'match';
+views.vacancies = () => {
+  vField ??= S.profile?.field || 'all';
+  const ranked = rankVacancies(VACANCIES, S.profile);
+  let list = ranked.filter((x) => (vField === 'all' || x.vac.field === vField) && (vLevel === 'all' || x.vac.level === vLevel));
+  if (vSort === 'salary' || !S.profile) list = [...list].sort((a, b) => b.vac.salary - a.vac.salary);
+  return `<div class="wrap">
+    <div class="page-head"><span class="eyebrow">Қарағанды · Караганда</span><h1 class="display">${t('vac_title')}</h1><p>${t('vac_sub', { date: DATA_DATE })}</p></div>
+    ${S.profile ? `<div class="seg" style="margin-top:14px"><button data-sort="match" class="${vSort === 'match' ? 'on' : ''}">${t('sort_match')}</button><button data-sort="salary" class="${vSort === 'salary' ? 'on' : ''}">${t('sort_salary')}</button></div>` : ''}
+    <div class="filters">
+      <button class="pill ${vField === 'all' ? 'on' : ''}" data-vf="all">${t('all')}</button>
+      ${Object.entries(FIELDS).map(([k, v]) => `<button class="pill ${vField === k ? 'on' : ''}" data-vf="${k}">${i(v.icon)}${L(v)}</button>`).join('')}
+    </div>
+    <div class="filters" style="padding-top:0">
+      <button class="pill ${vLevel === 'all' ? 'on' : ''}" data-vl="all">${t('all')}</button>
+      ${Object.entries(LEVELS).map(([k, v]) => `<button class="pill ${vLevel === k ? 'on' : ''}" data-vl="${k}">${L(v)}</button>`).join('')}
+    </div>
+    <p class="muted" style="font-size:13px">${t('found')}: ${list.length}</p>
+    <div class="grid-cards">${list.map((x) => vacCard(x.vac, S.profile ? x : null)).join('')}</div>
+  </div>`;
+};
+views.vacancies.after = (root) => {
+  bindApply(root);
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-vf],[data-vl],[data-sort]');
+    if (!b) return;
+    if (b.dataset.vf) vField = b.dataset.vf;
+    if (b.dataset.vl) vLevel = b.dataset.vl;
+    if (b.dataset.sort) vSort = b.dataset.sort;
+    render({ keepScroll: true });
+  });
 };
 
 /* ---------- Все возможности ---------- */
 let fType = 'all';
 let fField = 'all';
 views.opps = () => {
-  const list = OPPS.filter((o) => (fType === 'all' || o.type === fType) && (fField === 'all' || o.field === fField));
+  const ranked = rankOpps(OPPS, S.profile);
+  const list = ranked.filter((x) => (fType === 'all' || x.opp.type === fType) && (fField === 'all' || x.opp.field === fField));
   return `<div class="wrap">
     <div class="page-head"><span class="eyebrow">Қарағанды · Караганда</span><h1 class="display">${t('opps_title')}</h1><p>${t('opps_sub')}</p></div>
     <div class="filters">
@@ -266,7 +592,7 @@ views.opps = () => {
       ${Object.entries(FIELDS).map(([k, v]) => `<button class="pill ${fField === k ? 'on' : ''}" data-ff="${k}">${i(v.icon)}${L(v)}</button>`).join('')}
     </div>
     <p class="muted" style="font-size:13px">${t('found')}: ${list.length}</p>
-    <div class="grid-cards">${list.map((o) => oppCard(o)).join('')}</div>
+    <div class="grid-cards">${list.map((x) => oppCard(x.opp, S.profile ? x : null)).join('')}</div>
   </div>`;
 };
 views.opps.after = (root) => root.addEventListener('click', (e) => {
@@ -320,38 +646,15 @@ views.opp.after = (root, id) => {
     const s = e.target.closest('[data-slot]');
     if (s) { chosenSlot = s.dataset.slot; render({ keepScroll: true }); return; }
     const a = e.target.closest('[data-act]');
-    if (a?.dataset.act === 'request') openRequest(o);
+    if (a?.dataset.act === 'request') {
+      const p = profileOr(o.field);
+      const code = requestCode();
+      const text = t('msg_tpl', { course: p.course, field: L(FIELDS[p.field]), title: L(o.title), slot: L(SLOTS[chosenSlot]), code });
+      messageSheet({ text, contact: o.contact, step: { kind: 'opp', id: o.id, slot: chosenSlot, code } });
+    }
     if (a?.dataset.act === 'report') openReport();
   });
 };
-
-function openRequest(o) {
-  const code = requestCode();
-  const p = S.profile || { course: 1, field: o.field };
-  const text = t('msg_tpl', { course: p.course, field: L(FIELDS[p.field]), title: L(o.title), slot: L(SLOTS[chosenSlot]), code });
-  const enc = encodeURIComponent(text);
-  const links = o.contact
-    ? `${o.contact.telegram ? `<a class="btn btn-ghost" target="_blank" rel="noopener" href="https://t.me/${o.contact.telegram}?text=${enc}">${i('send')}${t('open_tg')}</a>` : ''}
-       ${o.contact.whatsapp ? `<a class="btn btn-ghost" target="_blank" rel="noopener" href="https://wa.me/${o.contact.whatsapp}?text=${enc}">${i('message-circle')}${t('open_wa')}</a>` : ''}`
-    : `<div class="note" style="font-size:14px">${i('info')}<p>${t('demo_contact')}</p></div>`;
-  sheet(`
-    <h3 class="display">${t('msg_title')}</h3>
-    <p class="muted" style="margin:0;font-size:14px">${i('lock')} ${t('msg_sub')}</p>
-    <div class="msg-box">${esc(text)}</div>
-    <div class="stack" style="margin-top:22px">
-      <button class="btn btn-ghost" data-copy>${i('copy')}${t('copy')}</button>
-      ${links}
-      <button class="btn btn-primary" data-sent>${i('circle-check')}${t('sent')}</button>
-    </div>`, (bg, close) => {
-    bg.querySelector('[data-copy]').onclick = () => copyText(text);
-    bg.querySelector('[data-sent]').onclick = () => {
-      S.steps.unshift({ oppId: o.id, slot: chosenSlot, code, status: 'sent', at: Date.now() });
-      save(); close(); updateBadge();
-      toast(t('st_sent'), 'send');
-      location.hash = '#/steps';
-    };
-  });
-}
 
 function openReport() {
   sheet(`
@@ -366,17 +669,23 @@ function openReport() {
 
 /* ---------- Мои шаги ---------- */
 const STATUSES = ['sent', 'agreed', 'done'];
+function stepInfo(s) {
+  if (s.kind === 'vac') { const v = vac(s.id); return v && { tag: `<span class="tag sky">${t('kind_vac')}</span>`, title: L(v.title), sub: L(v.company) }; }
+  if (s.kind === 'amb') { const a = amb(s.id); return a && { tag: `<span class="tag violet">${t('kind_amb')}</span>`, title: L(a.name), sub: L(SLOTS[s.slot]) }; }
+  const o = opp(s.id);
+  return o && { tag: typeTag(o.type), title: L(o.title), sub: `${L(o.org)} · ${L(SLOTS[s.slot])}` };
+}
 views.steps = () => {
   if (!S.steps.length) return `<div class="wrap"><div class="page-head"><h1 class="display">${t('steps_title')}</h1></div>
-    <div class="empty">${i('route')}<p>${t('steps_empty')}</p><a class="btn btn-lime" href="${S.profile ? '#/match' : '#/start'}">${t('to_opps')}${i('arrow-right')}</a></div></div>`;
+    <div class="empty">${i('route')}<p>${t('steps_empty')}</p><a class="btn btn-lime" href="${S.profile ? '#/analysis' : '#/start'}">${S.profile ? t('to_analysis') : t('cta_start')}${i('arrow-right')}</a></div></div>`;
   return `<div class="wrap">
     <div class="page-head"><h1 class="display">${t('steps_title')}</h1><p>${t('steps_sub')}</p></div>
     <div class="grid-cards">${S.steps.map((s, n) => {
-      const o = opp(s.oppId);
-      if (!o) return '';
+      const info = stepInfo(s);
+      if (!info) return '';
       return `<div class="card step-card reveal">
-        <div class="card-top">${typeTag(o.type)}<span class="code">${s.code}</span></div>
-        <div><h3>${L(o.title)}</h3><div class="org">${L(o.org)} · ${L(SLOTS[s.slot])}</div></div>
+        <div class="card-top">${info.tag}<span class="code">${s.code}</span></div>
+        <div><h3>${info.title}</h3><div class="org">${info.sub}</div></div>
         <div class="tracker">${STATUSES.map((st) => `<button class="${st} ${STATUSES.indexOf(s.status) >= STATUSES.indexOf(st) ? 'on' : ''}" data-st="${st}" data-n="${n}">${st === 'done' ? i('party-popper') : ''}${t('st_' + st)}</button>`).join('')}</div>
         ${s.status === 'done' ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;font-weight:600">${t('again_q')}
           <button class="pill ${s.again === true ? 'on' : ''}" data-again="1" data-n="${n}">${t('yes')}</button>
@@ -393,90 +702,12 @@ views.steps.after = (root) => root.addEventListener('click', (e) => {
   if (b.dataset.st) {
     const was = S.steps[n].status;
     S.steps[n].status = b.dataset.st;
-    save(); render({ keepScroll: true });
+    save(); updateBadge(); render({ keepScroll: true });
     if (b.dataset.st === 'done' && was !== 'done' && !reduced) {
       confetti({ particleCount: 110, spread: 75, origin: { y: 0.7 }, colors: ['#c8f03c', '#6e4cff', '#ff6a3d', '#38c6f4'] });
     }
   } else if (b.dataset.again) { S.steps[n].again = b.dataset.again === '1'; save(); render({ keepScroll: true }); }
   else if (b.dataset.rm) { S.steps.splice(+b.dataset.rm, 1); save(); updateBadge(); render({ keepScroll: true }); }
-});
-
-/* ---------- Калькулятор «остаться или уехать» ---------- */
-const calcState = { field: null, withParents: true, shareRent: false };
-views.calc = () => {
-  calcState.field ??= S.profile?.field || 'it';
-  const r = calcCities(CITY, FIELD_SALARY[calcState.field], calcState);
-  const max = Math.max(...Object.values(r).map((x) => Math.max(x.left, 0)), 1);
-  const local = OPPS.filter((o) => o.field === calcState.field);
-  return `<div class="wrap">
-    <div class="page-head"><span class="eyebrow">${t('per_month')}</span><h1 class="display">${t('calc_title')}</h1><p>${t('calc_sub')}</p></div>
-    <div class="calc">
-      <div class="panel">
-        <h3>${t('field')}</h3>
-        <div class="field-select">${Object.entries(FIELDS).map(([k, v]) => `<button class="pill ${calcState.field === k ? 'on' : ''}" data-cf="${k}">${i(v.icon)}${L(v)}</button>`).join('')}</div>
-        <div style="margin-top:16px">
-          <label class="switch">${t('parents')}<input type="checkbox" data-opt="withParents" ${calcState.withParents ? 'checked' : ''}></label>
-          <label class="switch">${t('share')}<input type="checkbox" data-opt="shareRent" ${calcState.shareRent ? 'checked' : ''}></label>
-        </div>
-      </div>
-      <div class="panel">
-        <div class="city-rows">${Object.entries(r).map(([k, x]) => `
-          <div class="city-row ${k}">
-            <div class="head"><span class="name">${i(k === 'krg' ? 'house' : 'plane')}${L(CITY[k])}</span><span class="val">${x.left > 0 ? '+' : ''}${fmt(x.left)}</span></div>
-            <div class="bar"><i style="width:${(Math.max(x.left, 0) / max) * 100}%"></i></div>
-            <div class="breakdown">${t('salary')} ${fmt(x.salary)} − ${t('spend')} ${fmt(x.spend)} (${t('rent')} ${fmt(x.rent)}) · ${t('per_month')}</div>
-          </div>`).join('')}
-        </div>
-        <div class="note" style="margin-top:18px">${i('info')}<p>${t('calc_more')}</p></div>
-      </div>
-    </div>
-    <section class="section">
-      <h2 class="display" style="font-size:22px">${t('calc_opps')}</h2>
-      <div class="grid-cards">${local.map((o) => oppCard(o)).join('')}</div>
-    </section>
-  </div>`;
-};
-views.calc.after = (root) => {
-  root.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-cf]');
-    if (b) { calcState.field = b.dataset.cf; render({ keepScroll: true }); }
-  });
-  root.addEventListener('change', (e) => {
-    const k = e.target.dataset.opt;
-    if (!k) return;
-    calcState[k] = e.target.checked;
-    render({ keepScroll: true });
-  });
-};
-
-/* ---------- Карьерные пути + замер «после» ---------- */
-let pathField = null;
-views.paths = () => {
-  pathField ??= S.profile?.field || 'it';
-  return `<div class="wrap">
-    <div class="page-head"><span class="eyebrow">${t('start_salary')} · ${t('per_month')}</span><h1 class="display">${t('paths_title')}</h1><p>${t('paths_sub')}</p></div>
-    <div class="filters">${Object.entries(FIELDS).map(([k, v]) => `<button class="pill ${pathField === k ? 'on' : ''}" data-pf="${k}">${i(v.icon)}${L(v)}</button>`).join('')}</div>
-    <div class="grid-cards">${PATHS[pathField].map((p, n) => {
-      const o = opp(p.opp);
-      return `<div class="card reveal"><div class="path"><div class="n">${n + 1}</div><div>
-        <h3>${L(p)}</h3>
-        <div class="sal">${fmt(p.salary)}<small> ${t('per_month')}</small></div>
-        <div class="muted" style="font-size:14px">${L(p.edu)}</div>
-      </div></div>
-      <a class="btn btn-ghost btn-sm" href="#/opp/${o.id}">${t('first_step')}: ${L(TYPES[o.type])}${i('arrow-right')}</a></div>`;
-    }).join('')}</div>
-    <section class="section"><div class="panel">
-      <span class="eyebrow">${t('check_t')}</span>
-      <p style="font-weight:700;font-size:18px;margin:8px 0 12px">${t('check_q')}</p>
-      <div class="likert" style="grid-template-columns:repeat(4,1fr)">${[0, 1, 2, 3].map((n) => `<button class="${S.after === n ? 'on' : ''}" data-after="${n}">${n === 3 ? '3+' : n}</button>`).join('')}</div>
-    </div></section>
-  </div>`;
-};
-views.paths.after = (root) => root.addEventListener('click', (e) => {
-  const b = e.target.closest('button');
-  if (!b) return;
-  if (b.dataset.pf) { pathField = b.dataset.pf; render({ keepScroll: true }); }
-  if (b.dataset.after) { S.after = +b.dataset.after; save(); render({ keepScroll: true }); toast(t('check_ok'), 'trending-up'); }
 });
 
 /* ---------- Прогресс / метрика / SUS ---------- */
@@ -513,9 +744,12 @@ views.progress.after = (root) => root.addEventListener('click', (e) => {
   if (a === 'sus') { S.sus = susScore(susDraft); save(); toast(`${t('sus_res')}: ${S.sus}`, 'sparkles'); render({ keepScroll: true }); }
   if (a === 'export') {
     const anon = {
-      field: S.profile?.field ?? null, course: S.profile?.course ?? null, before: S.before, after: S.after, sus: S.sus,
+      field: S.profile?.field ?? null, course: S.profile?.course ?? null, ownHousing: S.profile?.ownHousing ?? null,
+      priority: S.profile?.priority ?? null, before: S.before, after: S.after, sus: S.sus,
       contactsDone: S.steps.filter((s) => s.status === 'done').length, stepsTotal: S.steps.length,
-      again: S.steps.filter((s) => s.again === true).length, lang: getLang(), date: new Date().toISOString().slice(0, 10),
+      byKind: ['opp', 'vac', 'amb'].reduce((o, k) => ({ ...o, [k]: S.steps.filter((s) => s.kind === k).length }), {}),
+      again: S.steps.filter((s) => s.again === true).length, planSource: S.plan?.source ?? null,
+      lang: getLang(), date: new Date().toISOString().slice(0, 10),
     };
     copyText(JSON.stringify(anon));
   }
@@ -535,8 +769,11 @@ views.about = () => `<div class="wrap">
 
 /* ================= Каркас: шапка, навигация, роутер ================= */
 const NAV = [
-  ['home', 'house', '#/'], ['opps', 'compass', '#/opps'], ['calc', 'calculator', '#/calc'], ['paths', 'route', '#/paths'], ['steps', 'circle-check', '#/steps'],
+  ['home', 'house', '#/'], ['analysis', 'trending-up', '#/analysis'], ['vac', 'briefcase', '#/vacancies'],
+  ['opps', 'compass', '#/opps'], ['steps', 'circle-check', '#/steps'],
 ];
+const ALIASES = { match: 'analysis', calc: 'analysis', paths: 'analysis' };
+const NAV_OF = { start: 'analysis', analysis: 'analysis', vacancies: 'vac', opp: 'opps' };
 
 function shell() {
   const th = document.documentElement.dataset.theme;
@@ -576,7 +813,8 @@ function updateBadge() {
 
 let stopInView = null;
 function render({ keepScroll = false } = {}) {
-  const [route, arg] = location.hash.replace(/^#\/?/, '').split('/');
+  let [route, arg] = location.hash.replace(/^#\/?/, '').split('/');
+  route = ALIASES[route] || route;
   const name = views[route] ? route : 'home';
   const y = scrollY;
   // Пересоздаём #app, чтобы обработчики прошлого экрана не накапливались
@@ -586,8 +824,9 @@ function render({ keepScroll = false } = {}) {
   app.innerHTML = views[name](arg);
   createIcons({ icons: ICONS, root: app });
   views[name].after?.(app, arg);
-  $$('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === (name === 'match' || name === 'opp' ? 'opps' : name === 'start' ? '' : name)));
-  document.title = `мүмкін — ${t('nav_' + (['start', 'match', 'opp'].includes(name) ? 'opps' : name))}`;
+  const navKey = NAV_OF[name] || name;
+  $$('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === navKey));
+  document.title = `мүмкін — ${t('nav_' + (NAV.some((n) => n[0] === navKey) || navKey === 'progress' ? navKey : 'home'))}`;
   if (keepScroll) { scrollTo(0, y); $$('.reveal', app).forEach((el) => (el.style.opacity = 1)); return; }
   scrollTo(0, 0);
   stopInView?.();
