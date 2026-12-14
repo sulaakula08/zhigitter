@@ -39,6 +39,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), ''); // '' — читаем и переменные без префикса VITE_
   return {
     base: './',
+    // Две страницы: сайт (index.html) и игра Local Mode (play.html)
+    build: { rollupOptions: { input: { main: 'index.html', play: 'play.html' } } },
     plugins: [
       devApi(env),
       VitePWA({

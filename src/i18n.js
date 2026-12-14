@@ -503,3 +503,7 @@ Object.assign(dict.kz, {
   ae_note: 'бір минуттан аз · тіркелусіз',
   no_profile: '6 сұраққа жауап бер — мұнда саған арналған есеп шығады.',
 });
+
+// ---------- Игра Local Mode ----------
+Object.assign(dict.ru, { game_cta: 'Игра: 10 минут по Караганде' });
+Object.assign(dict.kz, { game_cta: 'Ойын: Қарағанды бойынша 10 минут' });

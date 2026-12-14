@@ -16,8 +16,10 @@
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.2",
     "@fontsource-variable/unbounded": "^5.3.1",
+    "@fontsource/pixelify-sans": "^5.3.1",
     "@google/genai": "^3.9.0",
     "canvas-confetti": "^1.9.4",
+    "html-to-image": "^1.11.13",
     "lucide": "^1.91.0",
     "motion": "^15.0.2"
   }

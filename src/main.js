@@ -260,6 +260,7 @@ views.home = () => {
         <div class="hero-ctas">
           <a class="btn btn-lime" href="#/start">${i('sparkles')}${t('cta_start')}${i('arrow-right')}</a>
           <a class="btn btn-ghost" href="#/vacancies">${i('briefcase')}${t('nav_vac')}</a>
+          <a class="btn btn-ghost" href="./play.html">🚆 ${t('game_cta')}</a>
         </div>
         <div class="chips">
           <span class="chip">${i('lock')}${t('chip_noreg')}</span>
