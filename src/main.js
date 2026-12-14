@@ -1,6 +1,7 @@
 import '@fontsource-variable/unbounded';
 import '@fontsource-variable/onest';
 import './styles.css';
+import './pwa.js';
 import {
   createIcons, Code, HardHat, Stethoscope, BookOpen, Briefcase, Palette, House, Compass, Route,
   CircleCheck, Sun, Moon, ArrowRight, ArrowLeft, ArrowUpRight, Clock, MapPin, WifiOff, ShieldCheck, Users,

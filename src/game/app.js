@@ -2,6 +2,7 @@ import '@fontsource-variable/unbounded';
 import '@fontsource-variable/onest';
 import '@fontsource/pixelify-sans/600.css';
 import './game.css';
+import '../pwa.js';
 import { animate, stagger } from 'motion';
 import confetti from 'canvas-confetti';
 import { toPng } from 'html-to-image';
