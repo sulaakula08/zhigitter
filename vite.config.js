@@ -20,6 +20,18 @@ const devApi = (env) => ({
         res.end(JSON.stringify(json));
       });
     });
+    // В разработке офлайн-кэш не нужен. Если браузер когда-то поставил service worker
+    // от собранной версии, он показывал бы старый сайт. Этот sw.js удаляет его и кэш.
+    server.middlewares.use('/sw.js', (req, res) => {
+      res.setHeader('Content-Type', 'application/javascript');
+      res.setHeader('Cache-Control', 'no-store');
+      res.end(`self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  for (const k of await caches.keys()) await caches.delete(k);
+  await self.registration.unregister();
+  for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate(c.url);
+})()));`);
+    });
   },
 });
 
