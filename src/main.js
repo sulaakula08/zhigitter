@@ -2,12 +2,16 @@ import '@fontsource-variable/unbounded';
 import '@fontsource-variable/onest';
 import './styles.css';
 import './pwa.js';
+import { logoMark } from './logo.js';
+import { siTelegram, siWhatsapp } from 'simple-icons';
+/** Настоящий логотип мессенджера (Simple Icons) */
+const brandIcon = (si) => `<svg class="brand" viewBox="0 0 24 24" fill="#${si.hex}" aria-hidden="true"><path d="${si.path}"/></svg>`;
 import {
   createIcons, Code, HardHat, Stethoscope, BookOpen, Briefcase, Palette, House, Compass, Route,
   CircleCheck, Sun, Moon, ArrowRight, ArrowLeft, ArrowUpRight, Clock, MapPin, WifiOff, ShieldCheck, Users,
   MessageCircle, Copy, Sparkles, Check, X, Info, Trash2, Download, Flag, Send, Lock, Coins, Smartphone, Languages,
   TrendingUp, Monitor, PartyPopper, Heart, Plane, TriangleAlert, Gift, Phone, Building2, Wallet, Rocket, Store,
-  RefreshCw, Calendar, Bot,
+  RefreshCw, Calendar, Bot, TrainFront,
 } from 'lucide';
 import { animate, inView, stagger } from 'motion';
 import confetti from 'canvas-confetti';
@@ -100,8 +104,8 @@ function sheet(html, onMount) {
 function messageSheet({ title, text, contact, step }) {
   const enc = encodeURIComponent(text);
   const links = contact
-    ? `${contact.telegram ? `<a class="btn btn-ghost" target="_blank" rel="noopener" href="https://t.me/${contact.telegram}?text=${enc}">${i('send')}${t('open_tg')}</a>` : ''}
-       ${contact.whatsapp ? `<a class="btn btn-ghost" target="_blank" rel="noopener" href="https://wa.me/${contact.whatsapp}?text=${enc}">${i('message-circle')}${t('open_wa')}</a>` : ''}`
+    ? `${contact.telegram ? `<a class="btn btn-ghost" target="_blank" rel="noopener" href="https://t.me/${contact.telegram}?text=${enc}">${brandIcon(siTelegram)}${t('open_tg')}</a>` : ''}
+       ${contact.whatsapp ? `<a class="btn btn-ghost" target="_blank" rel="noopener" href="https://wa.me/${contact.whatsapp}?text=${enc}">${brandIcon(siWhatsapp)}${t('open_wa')}</a>` : ''}`
     : `<div class="note" style="font-size:14px">${i('info')}<p>${t('demo_contact')}</p></div>`;
   sheet(`
     <h3 class="display">${title || t('msg_title')}</h3>
@@ -261,7 +265,7 @@ views.home = () => {
         <div class="hero-ctas">
           <a class="btn btn-lime" href="#/start">${i('sparkles')}${t('cta_start')}${i('arrow-right')}</a>
           <a class="btn btn-ghost" href="#/vacancies">${i('briefcase')}${t('nav_vac')}</a>
-          <a class="btn btn-ghost" href="./play.html">🚆 ${t('game_cta')}</a>
+          <a class="btn btn-ghost" href="./play.html">${i('train-front')}${t('game_cta')}</a>
         </div>
         <div class="chips">
           <span class="chip">${i('lock')}${t('chip_noreg')}</span>
@@ -626,7 +630,7 @@ function openBooking(a) {
     <b>${t('choose_slot')}</b>
     <div class="slots" style="margin:8px 0 14px">${a.slots.map((s, n) => `<button class="slot ${n === 0 ? 'on' : ''}" data-s="${s}">${L(SLOTS[s])}</button>`).join('')}</div>
     <b>${t('channel')}</b>
-    <div class="slots" style="margin:8px 0 6px">${['tg', 'wa', 'call'].map((c, n) => `<button class="slot ${n === 0 ? 'on' : ''}" data-c="${c}">${t('ch_' + c)}</button>`).join('')}</div>
+    <div class="slots" style="margin:8px 0 6px">${['tg', 'wa', 'call'].map((c, n) => `<button class="slot ${n === 0 ? 'on' : ''}" data-c="${c}">${c === 'tg' ? brandIcon(siTelegram) : c === 'wa' ? brandIcon(siWhatsapp) : i('phone')}${t('ch_' + c)}</button>`).join('')}</div>
     <div class="msg-box" data-msg>${esc(msg())}</div>
     <div class="stack" style="margin-top:22px">
       <button class="btn btn-ghost" data-copy>${i('copy')}${t('copy')}</button>
@@ -889,9 +893,8 @@ const NAV_OF = { start: 'analysis', analysis: 'analysis', vacancies: 'vac', opp:
 function shell() {
   const th = document.documentElement.dataset.theme;
   document.body.innerHTML = `
-  <div class="demo-bar">${t('demo')} · <a href="#/about">${t('nav_about')}</a></div>
   <header class="top"><div class="wrap">
-    <a class="logo" href="#/"><span class="logo-mark">м</span><span>мүмкін<small>${t('brandTag')}</small></span></a>
+    <a class="logo" href="#/"><span class="logo-mark">${logoMark()}</span><span>мүмкін<small>${t('brandTag')}</small></span></a>
     <nav class="desk-nav">${NAV.map(([k, , h]) => `<a href="${h}" data-nav="${k}">${t('nav_' + k)}</a>`).join('')}<a href="#/progress" data-nav="progress">${t('nav_progress')}</a></nav>
     <div class="top-actions">
       <div class="seg" role="group" aria-label="${t('lang')}">

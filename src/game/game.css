@@ -308,3 +308,31 @@ a { color: inherit; text-decoration: none; }
 @media (max-width: 620px) {
   .b-dir { white-space: normal; line-height: 1.2; }
 }
+
+/* ---------- Иконки (lucide + логотипы брендов) вместо эмодзи ---------- */
+svg.lucide { width: 1em; height: 1em; stroke-width: 2.2; flex: none; }
+.g-btn svg.lucide, .chip svg.lucide { width: 18px; height: 18px; }
+.g-btn .brand { width: 20px; height: 20px; flex: none; }
+.g-logo span { --mark-bg: var(--lime); transform: rotate(-6deg); }
+.g-logo .logo-svg { width: 78%; height: 78%; display: block; }
+.blink.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 10px var(--lime); margin-right: 4px; vertical-align: middle; }
+
+.g-emo, .stn-emo, .scene-emo, .dex-emo { display: grid; place-items: center; color: var(--c, var(--lime)); }
+.g-emo { width: 46px; height: 46px; border-radius: 14px; font-size: 22px; background: color-mix(in srgb, var(--c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); }
+.stn-emo { font-size: 24px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.stn-emo.sil { filter: none; color: #3a3f6b; background: rgba(255,255,255,.04); }
+.terminal .stn-emo { color: var(--lime); }
+.scene-emo { width: 72px; height: 72px; border-radius: 20px; font-size: 36px; background: color-mix(in srgb, var(--c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); box-shadow: 0 0 30px -8px var(--c); }
+.dex-emo { width: 92px; height: 92px; margin: 12px auto 8px; border-radius: 26px; font-size: 46px; background: color-mix(in srgb, var(--c) 18%, transparent); border: 1.5px solid var(--c); box-shadow: 0 0 40px -10px var(--c); }
+.mini-dex span { font-size: 22px; }
+.mini-dex span.on { color: var(--c); }
+.stat svg.lucide { width: 15px; height: 15px; color: var(--muted); }
+.opt-d { display: inline-flex; align-items: center; gap: 3px; }
+.opt-d svg.lucide { width: 13px; height: 13px; }
+.story-stats span, .g-list span { display: inline-flex; align-items: center; gap: 6px; }
+.g-list svg.lucide { color: var(--lime); }
+.r-node svg.lucide { width: 18px; height: 18px; }
+.kicker svg.lucide { vertical-align: -2px; }
+.g-emo svg.lucide { width: 24px; height: 24px; }
+.stn-emo svg.lucide { width: 26px; height: 26px; }
+.route { scrollbar-width: none; } .route::-webkit-scrollbar { display: none; }

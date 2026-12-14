@@ -3,12 +3,24 @@ import '@fontsource-variable/onest';
 import '@fontsource/pixelify-sans/600.css';
 import './game.css';
 import '../pwa.js';
+import { logoMark } from '../logo.js';
 import { animate, stagger } from 'motion';
 import confetti from 'canvas-confetti';
 import { toPng } from 'html-to-image';
 import { STATIONS, STATS, LINES, FINAL_ADJ, TXT, GUESS_IDS } from './content.js';
 import { newRun, choose, form, stageOf, topStation, astSalary, yearLeft, guessHits, route, NEED_FOR_TERMINAL } from './logic.js';
 import { sprite, TRAIN } from './sprite.js';
+import {
+  createIcons, Pickaxe, Zap, CodeXml, ChartColumn, Stethoscope, School, Landmark, Palette, Brain, Wrench, Users, Flag,
+  Copy, Download, RotateCcw, ArrowLeftRight, Star, Check, ArrowRight, ExternalLink,
+} from 'lucide';
+import { siTelegram, siWhatsapp } from 'simple-icons';
+
+const GI = { Pickaxe, Zap, CodeXml, ChartColumn, Stethoscope, School, Landmark, Palette, Brain, Wrench, Users, Flag, Copy, Download, RotateCcw, ArrowLeftRight, Star, Check, ArrowRight, ExternalLink };
+const ic = (name) => `<i data-lucide="${name}"></i>`;
+/** Настоящий логотип бренда (Simple Icons) */
+const brand = (si) => `<svg class="brand" viewBox="0 0 24 24" fill="#${si.hex}" aria-hidden="true"><path d="${si.path}"/></svg>`;
+const icons = (root) => createIcons({ icons: GI, root });
 
 /* ================= Состояние: только localStorage ================= */
 const KEY = 'localmode:v1';
@@ -69,7 +81,7 @@ screens.board = () => {
     { time: '∞', dir: t('dir_ala'), track: '3', status: t('st_later') },
   ];
   return `<section class="board-scr">
-    <div class="board-top"><span class="pix">KRG ⇄ ${new Date().getFullYear()}</span><span class="clock pix" data-clock></span></div>
+    <div class="board-top"><span class="pix">KRG — AST · ${new Date().getFullYear()}</span><span class="clock pix" data-clock></span></div>
     <h1 class="g-title"><span>${t('title')}</span><small>${t('sub')}</small></h1>
     <div class="board" role="list">
       <div class="b-row b-head"><span>${t('col_time')}</span><span>${t('col_dir')}</span><span>${t('col_track')}</span><span>${t('col_status')}</span></div>
@@ -77,7 +89,7 @@ screens.board = () => {
         <span class="pix">${r.time}</span><span class="b-dir" data-flap="${esc(r.dir.toUpperCase())}"></span><span class="pix">${r.track}</span>
         <span class="b-st"><i></i>${r.status}</span></button>`).join('')}
     </div>
-    <p class="board-hint"><span class="blink">▶</span> ${t('board_hint')}</p>
+    <p class="board-hint"><span class="blink dot"></span> ${t('board_hint')}</p>
     <p class="board-note">${t('board_note')}</p>
   </section>`;
 };
@@ -106,7 +118,7 @@ screens.ticket = () => `<section class="ticket-scr">
     <div class="tk-perf"></div>
     <p class="tk-q">${t('who')}</p>
     <div class="tk-who">${['school', 'local', 'away'].map((w) => `<button class="chip ${G.run.who === w ? 'on' : ''}" data-who="${w}">${t('who_' + w)}</button>`).join('')}</div>
-    <button class="g-btn lime block" data-board ${G.run.who ? '' : 'disabled'}>${t('board_btn')} →</button>
+    <button class="g-btn lime block" data-board ${G.run.who ? '' : 'disabled'}>${t('board_btn')} ${ic('arrow-right')}</button>
     <div class="tk-barcode" aria-hidden="true">${Array.from({ length: 42 }, (_, i) => `<i style="width:${1 + ((i * 7) % 4)}px"></i>`).join('')}</div>
   </div>
   <div class="depart" aria-hidden="true">${TRAIN}</div>
@@ -139,11 +151,11 @@ screens.guess = () => `<section class="guess-scr wrapc">
   <p class="muted">${t('guess_sub')}</p>
   <div class="guesses">${GUESS_IDS.map((id) => {
     guessDraft[id] ??= 250;
-    return `<label class="guess"><span class="g-emo">${st(id).emoji}</span><span class="g-name">${L(st(id).name)}</span>
+    return `<label class="guess" style="--c:${LINES[st(id).line].color}"><span class="g-emo">${ic(st(id).icon)}</span><span class="g-name">${L(st(id).name)}</span>
       <b class="pix" data-gv="${id}">${guessDraft[id]}</b><small>${t('per_month')}</small>
       <input type="range" min="80" max="900" step="10" value="${guessDraft[id]}" data-g="${id}"></label>`;
   }).join('')}</div>
-  <div class="row-btns"><button class="g-btn ghost" data-skip>${t('skip')}</button><button class="g-btn lime" data-gogo>${t('guess_go')} →</button></div>
+  <div class="row-btns"><button class="g-btn ghost" data-skip>${t('skip')}</button><button class="g-btn lime" data-gogo>${t('guess_go')} ${ic('arrow-right')}</button></div>
 </section>`;
 screens.guess.after = (root) => {
   root.addEventListener('input', (e) => {
@@ -166,7 +178,7 @@ function hud() {
     <div class="hud-info">
       <span class="kicker pix">LV ${f.stage}</span>
       <b class="hud-name">${formTitle(f)}</b>
-      <div class="stats">${Object.entries(STATS).map(([k, s]) => `<span class="stat" title="${L(s)}">${s.icon}<i style="--v:${Math.min(100, G.run.stats[k] * 12)}%"></i><b class="pix">${G.run.stats[k]}</b></span>`).join('')}</div>
+      <div class="stats">${Object.entries(STATS).map(([k, s]) => `<span class="stat" title="${L(s)}">${ic(s.icon)}<i style="--v:${Math.min(100, G.run.stats[k] * 12)}%"></i><b class="pix">${G.run.stats[k]}</b></span>`).join('')}</div>
     </div>
     <div class="hud-found"><span class="pix">${G.run.found.length}/${STATIONS.length}</span><small>${t('found')}</small></div>
   </aside>`;
@@ -186,7 +198,7 @@ screens.map = () => {
         return `<button class="stn ${found ? 'found' : ''} ${G.run.at === s.id ? 'here' : ''}" data-stn="${s.id}" style="--c:${LINES[s.line].color}">
           <span class="node"></span>
           <span class="stn-card">
-            <span class="stn-emo ${found ? '' : 'sil'}">${s.emoji}</span>
+            <span class="stn-emo ${found ? '' : 'sil'}">${ic(s.icon)}</span>
             <span class="stn-txt"><small class="pix">${String(i + 1).padStart(2, '0')} · ${found ? L(LINES[s.line]) : '???'}</small>
             <b>${found ? L(s.name) : L(s.place)}</b>
             ${found ? `<span class="pay pix">${s.salary} <small>${t('per_month')}</small></span>` : ''}</span>
@@ -194,8 +206,8 @@ screens.map = () => {
       }).join('')}
       <button class="stn terminal ${left ? 'locked' : ''}" data-term>
         <span class="node"></span>
-        <span class="stn-card"><span class="stn-emo">🏁</span><span class="stn-txt"><small class="pix">END</small><b>${t('terminal')}</b>
-        <span class="muted">${left ? t('terminal_lock', { n: left }) : t('terminal_go') + ' →'}</span></span></span></button>
+        <span class="stn-card"><span class="stn-emo">${ic('flag')}</span><span class="stn-txt"><small class="pix">END</small><b>${t('terminal')}</b>
+        <span class="muted">${left ? t('terminal_lock', { n: left }) : t('terminal_go')}</span></span></span></button>
     </div>
   </section>`;
 };
@@ -239,6 +251,7 @@ function overlay(html, cls = '') {
   o.className = `g-over ${cls}`;
   o.innerHTML = `<div class="g-sheet">${html}</div>`;
   document.body.append(o);
+  icons(o);
   document.body.style.overflow = 'hidden';
   if (!reduced) animate($('.g-sheet', o), { y: [80, 0], opacity: [0, 1] }, { duration: 0.45, ease: [0.2, 0.8, 0.2, 1] });
   const close = () => { o.remove(); document.body.style.overflow = ''; };
@@ -249,13 +262,13 @@ function openScene(id) {
   const s = st(id);
   const { o, close } = overlay(`
     <div class="plat-sign" style="--c:${LINES[s.line].color}"><span class="pix">${t('arriving').toUpperCase()}</span><b data-flap="${esc(L(s.place).toUpperCase())}"></b></div>
-    <div class="scene">
-      <span class="scene-emo">${s.emoji}</span>
+    <div class="scene" style="--c:${LINES[s.line].color}">
+      <span class="scene-emo">${ic(s.icon)}</span>
       <span class="kicker pix">${t('day').toUpperCase()}</span>
       <p class="scene-day">${L(s.day)}</p>
       <p class="scene-q">${L(s.q)}</p>
       <div class="opts">${s.a.map((a, i) => `<button class="opt" data-opt="${i}"><span class="pix">${'AB'[i]}</span>${L(a)}
-        <span class="opt-d">${Object.entries(a.d).map(([k, v]) => `${STATS[k].icon}+${v}`).join(' ')}</span></button>`).join('')}</div>
+        <span class="opt-d">${Object.entries(a.d).map(([k, v]) => `${ic(STATS[k].icon)}+${v}`).join(' ')}</span></button>`).join('')}</div>
     </div>`, 'scene-over');
   flapIn(o);
   o.addEventListener('click', (e) => {
@@ -273,7 +286,7 @@ function stationCard(s) {
   const ast = astSalary(s);
   return `<div class="dex" style="--c:${LINES[s.line].color}">
     <div class="dex-top"><span class="pix">№${String(STATIONS.indexOf(s) + 1).padStart(2, '0')}</span><span class="pix">${L(LINES[s.line]).toUpperCase()}</span></div>
-    <div class="dex-emo">${s.emoji}</div>
+    <div class="dex-emo">${ic(s.icon)}</div>
     <h3>${L(s.name)}</h3><p class="muted">${L(s.place)}</p>
     <div class="dex-pay"><div><small>${t('start_pay')}</small><b class="pix">${s.salary}</b><small>${t('per_month')}</small></div>
       <div class="vs"><small>${t('vs_ast')}</small><b class="pix">${ast}</b></div></div>
@@ -284,12 +297,12 @@ function stationCard(s) {
 function openCard(id, stageBefore) {
   const s = st(id);
   const fresh = stageBefore !== null;
-  const { o, close } = overlay(`${fresh ? `<p class="reveal-h pix">★ ${t('reveal')} ★</p>` : ''}${stationCard(s)}
-    <button class="g-btn lime block" data-close>${t('back_map')} →</button>`, 'card-over');
+  const { o, close } = overlay(`${fresh ? `<p class="reveal-h pix">${t('reveal')}</p>` : ''}${stationCard(s)}
+    <button class="g-btn lime block" data-close>${t('back_map')} ${ic('arrow-right')}</button>`, 'card-over');
   if (fresh && !reduced) {
     animate($('.dex', o), { rotateY: [90, 0], scale: [0.8, 1] }, { duration: 0.6, ease: [0.2, 0.8, 0.2, 1] });
     const a = s.a[G.run.choices[id]];
-    Object.entries(a.d).forEach(([k, v], i) => floater(`${STATS[k].icon} +${v}`, i));
+    Object.entries(a.d).forEach(([k, v], i) => floater(`+${v} ${L(STATS[k])}`, i));
   }
   o.addEventListener('click', (e) => {
     if (!e.target.closest('[data-close]') && e.target !== o) return;
@@ -316,7 +329,7 @@ async function evolve(stage) {
     <p class="pix evo-h">${t('evolve').toUpperCase()}</p>
     <div class="evo-char" data-evo>${sprite(prev, 'big')}</div>
     <p class="evo-to">${t('evolve_to')}</p><h2 class="g-h2" data-evo-name style="opacity:0">${formTitle(f)}</h2>
-    <button class="g-btn lime block" data-close style="opacity:0">${t('back_map')} →</button></div>`, 'evo-over');
+    <button class="g-btn lime block" data-close style="opacity:0">${t('back_map')} ${ic('arrow-right')}</button></div>`, 'evo-over');
   const box = $('[data-evo]', o);
   if (!reduced) {
     // Мигание старой и новой формы, как эволюция в покемонах
@@ -350,13 +363,13 @@ function storyCards() {
       <span class="kicker pix">${t('w_form').toUpperCase()}</span>
       <div class="story-char">${sprite(f, 'big bob')}</div>
       <h2 class="story-big">${formTitle(f)}</h2>
-      <div class="story-stats">${Object.entries(STATS).map(([k, s]) => `<div><span>${s.icon} ${L(s)}</span><i style="--v:${Math.min(100, G.run.stats[k] * 12)}%"></i><b class="pix">${G.run.stats[k]}</b></div>`).join('')}</div>
+      <div class="story-stats">${Object.entries(STATS).map(([k, s]) => `<div><span>${ic(s.icon)} ${L(s)}</span><i style="--v:${Math.min(100, G.run.stats[k] * 12)}%"></i><b class="pix">${G.run.stats[k]}</b></div>`).join('')}</div>
       <span class="story-brand pix">LOCAL MODE · KRG</span>
     </div>`,
     `<div class="story s2">
       <span class="kicker pix">${t('w_found').toUpperCase()}</span>
       <div class="story-num pix">${G.run.found.length}</div><p class="story-of">${t('w_found_of', { n: STATIONS.length })}</p>
-      <div class="mini-dex">${STATIONS.map((s) => `<span class="${G.run.found.includes(s.id) ? 'on' : ''}" style="--c:${LINES[s.line].color}">${G.run.found.includes(s.id) ? s.emoji : '?'}</span>`).join('')}</div>
+      <div class="mini-dex">${STATIONS.map((s) => `<span class="${G.run.found.includes(s.id) ? 'on' : ''}" style="--c:${LINES[s.line].color}">${G.run.found.includes(s.id) ? ic(s.icon) : '?'}</span>`).join('')}</div>
     </div>`,
     `<div class="story s3">
       <span class="kicker pix">${t('w_money').toUpperCase()}</span>
@@ -369,8 +382,8 @@ function storyCards() {
     `<div class="story s4">
       <span class="kicker pix">${t('w_guess').toUpperCase()}</span>
       ${hits === null ? `<p class="story-of">${t('w_guess_none')}</p>` : `<div class="story-num pix">${hits}/3</div><p class="story-of">${t('w_guess_sub', { n: hits })}</p>
-      <div class="g-list">${GUESS_IDS.map((id) => `<div><span>${st(id).emoji} ${L(st(id).name)}</span><span class="muted">${t('you_said')} <b class="pix">${G.run.guesses[id]}</b></span><span>${t('real')} <b class="pix">${st(id).salary}</b></span></div>`).join('')}</div>`}
-      <button class="g-btn lime block" data-plan>${t('to_plan')} →</button>
+      <div class="g-list">${GUESS_IDS.map((id) => `<div><span>${ic(st(id).icon)} ${L(st(id).name)}</span><span class="muted">${t('you_said')} <b class="pix">${G.run.guesses[id]}</b></span><span>${t('real')} <b class="pix">${st(id).salary}</b></span></div>`).join('')}</div>`}
+      <button class="g-btn lime block" data-plan>${t('to_plan')} ${ic('arrow-right')}</button>
     </div>`,
   ];
 }
@@ -382,7 +395,7 @@ screens.wrapped = () => {
     <div class="bars">${cards.map((_, i) => `<i class="${i < story ? 'done' : i === story ? 'now' : ''}"></i>`).join('')}</div>
     <div class="story-wrap" data-story>${cards[story]}</div>
     <p class="tap-hint muted">${t('tap_next')}</p>
-    <div class="row-btns">${story === 0 ? `<button class="g-btn ghost" data-save>⬇ ${t('save_card')}</button>` : ''}</div>
+    <div class="row-btns">${story === 0 ? `<button class="g-btn ghost" data-save>${ic('download')}${t('save_card')}</button>` : ''}</div>
   </section>`;
 };
 screens.wrapped.after = (root) => {
@@ -423,30 +436,30 @@ screens.plan = () => {
       <div class="plan-char">${sprite(f, 'bob')}</div>
       <div><span class="kicker pix">${formTitle(f).toUpperCase()}</span><h2 class="g-h2">${t('plan_h')}</h2><p class="muted">${t('plan_sub', { job: L(top.name) })}</p></div>
     </div>
-    <button class="chip rev ${G.reverse ? 'on' : ''}" data-rev>⇄ ${G.reverse ? t('forward') : t('reverse')}</button>
+    <button class="chip rev ${G.reverse ? 'on' : ''}" data-rev>${ic('arrow-left-right')} ${G.reverse ? t('forward') : t('reverse')}</button>
     <div class="route ${G.reverse ? 'reverse' : ''}" style="--c:${LINES[f.line].color}">
       <div class="r-track"><i style="--p:${steps.length > 1 ? (Math.max(doneIdx, 0) / (steps.length - 1)) * 100 : 0}%"></i></div>
       ${steps.map((s, i) => `<label class="r-stn ${G.run.plan[s.id] ? 'done' : ''} ${s.id === 'goal' ? 'goal' : ''}">
         <span class="r-when pix">${t(s.when)}</span>
-        <span class="r-node">${G.run.plan[s.id] ? '✓' : s.id === 'goal' ? '★' : i + 1}</span>
+        <span class="r-node">${G.run.plan[s.id] ? ic('check') : s.id === 'goal' ? ic('star') : i + 1}</span>
         <input type="checkbox" data-step="${s.id}" ${G.run.plan[s.id] ? 'checked' : ''}>
         <span class="r-txt">${esc(stepText(s))}</span>
       </label>`).join('')}
     </div>
     <div class="quest ${G.run.questSent ? 'done' : ''}">
-      <span class="kicker pix">⚑ ${t('quest_h').toUpperCase()}</span>
+      <span class="kicker pix">${t('quest_h').toUpperCase()}</span>
       <p class="muted">${t('quest_sub')}</p>
       <div class="q-msg" data-msg>${esc(msg)}</div>
       <div class="q-btns">
-        <a class="g-btn ghost" target="_blank" rel="noopener" href="https://t.me/share/url?url=${encodeURIComponent(' ')}&text=${encodeURIComponent(msg)}">✈ ${t('tg')}</a>
-        <a class="g-btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">☏ ${t('wa')}</a>
-        <button class="g-btn ghost" data-copy>⧉ ${t('copy')}</button>
-        <button class="g-btn lime" data-sent>${t('sent')}</button>
+        <a class="g-btn ghost" target="_blank" rel="noopener" href="https://t.me/share/url?url=${encodeURIComponent(' ')}&text=${encodeURIComponent(msg)}">${brand(siTelegram)}${t('tg')}</a>
+        <a class="g-btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">${brand(siWhatsapp)}${t('wa')}</a>
+        <button class="g-btn ghost" data-copy>${ic('copy')}${t('copy')}</button>
+        <button class="g-btn lime" data-sent>${ic('check')}${t('sent')}</button>
       </div>
     </div>
     <div class="row-btns end">
-      <button class="g-btn ghost" data-replay>↻ ${t('replay')}</button>
-      <a class="g-btn ghost" href="./index.html#/start">${t('site')} ↗</a>
+      <button class="g-btn ghost" data-replay>${ic('rotate-ccw')}${t('replay')}</button>
+      <a class="g-btn ghost" href="./index.html#/start">${t('site')}${ic('external-link')}</a>
     </div>
   </section>`;
 };
@@ -491,12 +504,13 @@ function render({ keep = false } = {}) {
   fresh.dataset.screen = G.screen;
   fresh.innerHTML = `
     <header class="g-top">
-      <a class="g-logo" href="./index.html" title="мүмкін"><span>м</span>LOCAL MODE</a>
+      <a class="g-logo" href="./index.html" title="мүмкін"><span>${logoMark()}</span>LOCAL MODE</a>
       <span class="g-demo">${t('demo')}</span>
       <button class="chip" data-lang>${t('lang')}</button>
     </header>
     <main class="g-main">${screens[G.screen]()}</main>`;
   $('[data-lang]', fresh).onclick = () => { lang = lang === 'ru' ? 'kz' : 'ru'; localStorage.setItem('mumkin:lang', lang); render({ keep: true }); };
+  icons(fresh);
   screens[G.screen].after?.(fresh);
   scrollTo(0, keep ? y : 0);
 }

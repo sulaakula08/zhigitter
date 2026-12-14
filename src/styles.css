@@ -819,3 +819,11 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
 .top.scrolled .logo-mark { width: 30px; height: 30px; }
 .top .logo-mark { transition: width .45s var(--ease), height .45s var(--ease), transform .4s var(--ease); }
 @media (prefers-reduced-motion: reduce) { .top, .top > .wrap { transition: none; } }
+
+/* Знак-логотип: SVG «М-маршрут» вместо буквы */
+.logo-mark { --mark-bg: var(--lime); color: var(--ink); }
+.logo-mark .logo-svg { width: 74%; height: 74%; display: block; }
+.btn svg.lucide { flex: none; }
+.btn .brand { width: 18px; height: 18px; flex: none; }
+.slot { display: inline-flex; align-items: center; gap: 8px; }
+.slot .brand, .slot svg.lucide { width: 17px; height: 17px; flex: none; }
