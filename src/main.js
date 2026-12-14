@@ -167,6 +167,33 @@ function bindApply(root) {
   });
 }
 
+/* Плитки на главной: у всех одна схема — иконка и стрелка сверху, цифра + заголовок + пояснение снизу */
+function bentoTiles() {
+  const f = qpField || S.profile?.field || 'it';
+  const cf = cashflow(MARKET[f], CITY, { ownHousing: false, course: 3 });
+  const max = Math.max(cf.krg.y3, cf.ast.y3, 1);
+  const bar = (k) => `<div class="tb-row"><span>${L(CITY[k])}</span><div class="tb-bar ${k}"><i style="width:${(Math.max(cf[k].y3, 0) / max) * 100}%"></i></div><b>${money(cf[k].y3, true)}</b></div>`;
+  const top = (icon) => `<div class="tile-top"><span class="tile-ico">${i(icon)}</span><span class="go">${i('arrow-up-right')}</span></div>`;
+  return `
+    <a class="tile lime wide tall reveal" href="${S.profile ? '#/analysis' : '#/start'}">
+      ${top('wallet')}
+      <div class="tile-viz"><small>${L(FIELDS[f])} · ${t('h_3')}</small>${bar('krg')}${bar('ast')}</div>
+      <div class="tile-body"><h3 class="tile-h">${t('bento_an')}</h3><p>${t('bento_an_d')}</p></div>
+    </a>
+    <a class="tile violet wide reveal" href="#/vacancies">
+      ${top('briefcase')}
+      <div class="tile-body"><div class="big" data-count="${VACANCIES.length}">${VACANCIES.length}</div><h3>${t('bento_vac')}</h3><p>${t('bento_vac_d')}</p></div>
+    </a>
+    <a class="tile reveal" href="#/opps">
+      ${top('compass')}
+      <div class="tile-body"><div class="big accent">${OPPS.length}</div><h3>${t('bento_opps')}</h3><p>${t('bento_opps_d')}</p></div>
+    </a>
+    <a class="tile coral reveal" href="#/steps">
+      ${top('circle-check')}
+      <div class="tile-body"><div class="big">${S.steps.length}</div><h3>${t('bento_steps')}</h3><p>${t('bento_steps_d')}</p></div>
+    </a>`;
+}
+
 /* ================= Экраны ================= */
 const views = {};
 
@@ -202,6 +229,13 @@ function bindQuickPreview(root) {
     box.innerHTML = quickPreview();
     createIcons({ icons: ICONS, root: box });
     animateQp(box);
+    // Плитка «Караганда vs Астана» показывает ту же сферу, что и быстрый расчёт
+    const bento = $('.bento', root);
+    if (bento) {
+      bento.innerHTML = bentoTiles();
+      createIcons({ icons: ICONS, root: bento });
+      $$('.reveal', bento).forEach((el) => (el.style.opacity = 1));
+    }
   });
 }
 function animateQp(box) {
@@ -250,32 +284,8 @@ views.home = () => {
   </section>
 
   <section class="section wrap">
-    <div class="bento">
-      <a class="tile lime wide tall reveal" href="${S.profile ? '#/analysis' : '#/start'}">
-        <span class="go">${i('arrow-up-right')}</span>
-        ${i('wallet')}
-        <div><h3 style="font-size:22px">${t('bento_an')}</h3><p>${t('bento_an_d')}</p></div>
-      </a>
-      <a class="tile violet wide reveal" href="#/vacancies">
-        <span class="go">${i('arrow-up-right')}</span>
-        <div><div class="big" data-count="${VACANCIES.length}">${VACANCIES.length}</div><p>${t('bento_vac_d')}</p></div>
-        <h3>${t('bento_vac')}</h3>
-      </a>
-      <a class="tile reveal" href="#/opps">
-        <span class="go">${i('arrow-up-right')}</span>
-        <div class="big" style="color:var(--accent)">${OPPS.length}</div>
-        <div><h3>${t('bento_opps')}</h3><p>${t('bento_opps_d')}</p></div>
-      </a>
-      <a class="tile coral reveal" href="#/steps">
-        <span class="go">${i('arrow-up-right')}</span>
-        ${i('circle-check')}
-        <div><h3>${t('bento_steps')}</h3><p>${t('bento_steps_d')}</p></div>
-      </a>
-    </div>
-  </section>
-
-  <section class="section wrap">
-    <div class="note reveal">${i('heart')}<div><b>${t('honest_t')}</b><p>${t('honest_d')}</p></div></div>
+    <div class="bento">${bentoTiles()}</div>
+    <div class="note reveal" style="margin-top:16px">${i('heart')}<div><b>${t('honest_t')}</b><p>${t('honest_d')}</p></div></div>
   </section>`;
 };
 views.home.after = (root) => {
@@ -421,7 +431,14 @@ async function fetchAiPlan(p, ctx) {
 
 views.analysis = () => {
   const p = S.profile;
-  if (!p) return `<div class="wrap page-head"><div class="empty">${i('sparkles')}<p>${t('no_profile')}</p><a class="btn btn-lime" href="#/start">${t('cta_start')}${i('arrow-right')}</a></div></div>`;
+  if (!p) return `<div class="wrap"><section class="empty-hero reveal">
+    <span class="eyebrow">${t('nav_analysis')}</span>
+    <h1 class="display">${t('ae_title')}</h1>
+    <p class="lead">${t('ae_sub')}</p>
+    <ul class="ae-list">${[['wallet', 1], ['trending-up', 2], ['gift', 3], ['calendar', 4]].map(([ic, n]) =>
+      `<li><span class="ae-ico">${i(ic)}</span><span><b>${t(`ae_${n}t`)}</b><small>${t(`ae_${n}d`)}</small></span></li>`).join('')}</ul>
+    <div class="ae-cta"><a class="btn btn-lime" href="#/start">${t('cta_start')}${i('arrow-right')}</a><span class="muted">${t('ae_note')}</span></div>
+  </section></div>`;
   const ctx = analysisCtx(p);
   const { cf, track } = ctx;
   if (!S.plan || S.plan.key !== planKey(p)) {
