@@ -787,3 +787,35 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
 @media (min-width: 900px) { .ae-list { grid-template-columns: repeat(4, 1fr); } }
 @media (max-width: 420px) { .ae-list { grid-template-columns: 1fr; } }
 .tile:not(.lime):not(.violet):not(.coral) .go { background: var(--surface-2); border: 1px solid var(--line); }
+
+/* ================= Плавающая шапка при прокрутке ================= */
+.top {
+  transition: top .45s var(--ease), background .45s var(--ease), border-color .45s var(--ease),
+    backdrop-filter .45s var(--ease), -webkit-backdrop-filter .45s var(--ease);
+}
+.top > .wrap {
+  transition: height .45s var(--ease), max-width .45s var(--ease), width .45s var(--ease), padding .45s var(--ease),
+    border-radius .45s var(--ease), background .45s var(--ease), box-shadow .45s var(--ease), border-color .45s var(--ease);
+  border: 1px solid transparent; border-radius: 0;
+}
+.top.scrolled {
+  top: 10px; background: transparent; border-bottom-color: transparent;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.top.scrolled > .wrap {
+  height: 56px; width: calc(100% - 20px); max-width: calc(var(--maxw) - 24px); padding: 0 8px 0 12px;
+  border-radius: 999px; border-color: var(--line);
+  background: color-mix(in srgb, var(--surface) 58%, transparent);
+  backdrop-filter: saturate(1.6) blur(18px); -webkit-backdrop-filter: saturate(1.6) blur(18px);
+  box-shadow: 0 12px 40px -16px rgba(0, 0, 0, .35);
+}
+[data-theme='dark'] .top.scrolled > .wrap {
+  background: color-mix(in srgb, var(--surface) 52%, transparent);
+  border-color: rgba(255, 255, 255, .1);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.02) inset, 0 16px 50px -18px rgba(0, 0, 0, .9);
+}
+.top.scrolled .logo small { opacity: 0; max-height: 0; overflow: hidden; }
+.top .logo small { transition: opacity .3s var(--ease), max-height .3s var(--ease); max-height: 20px; }
+.top.scrolled .logo-mark { width: 30px; height: 30px; }
+.top .logo-mark { transition: width .45s var(--ease), height .45s var(--ease), transform .4s var(--ease); }
+@media (prefers-reduced-motion: reduce) { .top, .top > .wrap { transition: none; } }

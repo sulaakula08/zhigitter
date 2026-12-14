@@ -948,3 +948,12 @@ function render({ keepScroll = false } = {}) {
 shell();
 render();
 addEventListener('hashchange', () => render());
+
+// Шапка при прокрутке: опускается, становится «таблеткой» и прозрачнее. Только класс — всё движение в CSS.
+let headerTick = false;
+function syncHeader() {
+  headerTick = false;
+  document.querySelector('.top')?.classList.toggle('scrolled', scrollY > 24);
+}
+addEventListener('scroll', () => { if (!headerTick) { headerTick = true; requestAnimationFrame(syncHeader); } }, { passive: true });
+syncHeader();
