@@ -265,7 +265,7 @@ views.home = () => {
         <div class="hero-ctas">
           <a class="btn btn-lime" href="#/start">${i('sparkles')}${t('cta_start')}${i('arrow-right')}</a>
           <a class="btn btn-ghost" href="#/vacancies">${i('briefcase')}${t('nav_vac')}</a>
-          <a class="btn btn-ghost" href="./play.html">${i('train-front')}${t('game_cta')}</a>
+          <a class="btn btn-ghost" href="./">${i('train-front')}${t('game_cta')}</a>
         </div>
         <div class="chips">
           <span class="chip">${i('lock')}${t('chip_noreg')}</span>
@@ -897,6 +897,7 @@ function shell() {
     <a class="logo" href="#/"><span class="logo-mark">${logoMark()}</span><span>мүмкін<small>${t('brandTag')}</small></span></a>
     <nav class="desk-nav">${NAV.map(([k, , h]) => `<a href="${h}" data-nav="${k}">${t('nav_' + k)}</a>`).join('')}<a href="#/progress" data-nav="progress">${t('nav_progress')}</a></nav>
     <div class="top-actions">
+      <a class="game-pill" href="./">${i('train-front')}<span>${t('nav_game')}</span></a>
       <div class="seg" role="group" aria-label="${t('lang')}">
         <button data-lang="kz" class="${getLang() === 'kz' ? 'on' : ''}">ҚАЗ</button><button data-lang="ru" class="${getLang() === 'ru' ? 'on' : ''}">РУС</button>
       </div>

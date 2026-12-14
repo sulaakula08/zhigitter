@@ -507,3 +507,5 @@ Object.assign(dict.kz, {
 // ---------- Игра Local Mode ----------
 Object.assign(dict.ru, { game_cta: 'Игра: 10 минут по Караганде' });
 Object.assign(dict.kz, { game_cta: 'Ойын: Қарағанды бойынша 10 минут' });
+Object.assign(dict.ru, { nav_game: 'Игра' });
+Object.assign(dict.kz, { nav_game: 'Ойын' });

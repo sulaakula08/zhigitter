@@ -827,3 +827,9 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
 .btn .brand { width: 18px; height: 18px; flex: none; }
 .slot { display: inline-flex; align-items: center; gap: 8px; }
 .slot .brand, .slot svg.lucide { width: 17px; height: 17px; flex: none; }
+
+/* Кнопка возврата в игру (главная страница сайта — игра Local Mode) */
+.game-pill { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; font-weight: 800; font-size: 14px; background: var(--lime); color: #0b0d1a; box-shadow: 0 3px 0 #7f9a1c; transition: transform .2s; }
+.game-pill:hover { transform: translateY(-2px); }
+.game-pill svg { width: 16px; height: 16px; }
+@media (max-width: 520px) { .game-pill span { display: none; } .game-pill { padding: 8px; } }

@@ -1,25 +1,28 @@
 import { defineConfig, loadEnv } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { makePlan } from './api/plan.js';
+import { mentorReply } from './api/mentor.js';
 
 // В режиме разработки отвечаем на POST /api/plan той же функцией, что и на хостинге.
 // Ключ читается из .env.local (GEMINI_API_KEY) и в браузер не попадает.
 const devApi = (env) => ({
   name: 'dev-api-plan',
   configureServer(server) {
-    server.middlewares.use('/api/plan', (req, res) => {
+    const route = (path, fn) => server.middlewares.use(path, (req, res) => {
       if (req.method !== 'POST') { res.statusCode = 405; return res.end(); }
       let raw = '';
       req.on('data', (c) => (raw += c));
       req.on('end', async () => {
         let body = {};
         try { body = JSON.parse(raw || '{}'); } catch { /* пустое тело */ }
-        const [status, json] = await makePlan(body, env);
+        const [status, json] = await fn(body, env);
         res.statusCode = status;
         res.setHeader('Content-Type', 'application/json');
         res.end(JSON.stringify(json));
       });
     });
+    route('/api/plan', makePlan);
+    route('/api/mentor', mentorReply);
     // В разработке офлайн-кэш не нужен. Если браузер когда-то поставил service worker
     // от собранной версии, он показывал бы старый сайт. Этот sw.js удаляет его и кэш.
     server.middlewares.use('/sw.js', (req, res) => {
@@ -40,7 +43,7 @@ export default defineConfig(({ mode }) => {
   return {
     base: './',
     // Две страницы: сайт (index.html) и игра Local Mode (play.html)
-    build: { rollupOptions: { input: { main: 'index.html', play: 'play.html' } } },
+    build: { rollupOptions: { input: { main: 'index.html', app: 'app.html', play: 'play.html' } } },
     plugins: [
       devApi(env),
       VitePWA({
