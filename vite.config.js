@@ -49,9 +49,16 @@ export default defineConfig(({ mode }) => {
         workbox: {
           // Шрифты не предзагружаем целиком: браузер качает только нужные подмножества
           // (кириллица/латиница), а сервис-воркер кэширует их при первом использовании.
-          globPatterns: ['**/*.{js,css,html,svg}'],
-          navigateFallbackDenylist: [/^\/api\//],
+          // HTML не кладём в предзагрузку: при интернете страница всегда берётся с сервера
+          // (Ctrl+R сразу показывает новый деплой), сохранённая копия — только без сети.
+          globPatterns: ['**/*.{js,css,svg}'],
+          navigateFallback: null,
+          cleanupOutdatedCaches: true,
           runtimeCaching: [{
+            urlPattern: ({ request }) => request.mode === 'navigate',
+            handler: 'NetworkFirst',
+            options: { cacheName: 'pages', networkTimeoutSeconds: 4, expiration: { maxEntries: 10 } },
+          }, {
             urlPattern: ({ request }) => request.destination === 'font',
             handler: 'CacheFirst',
             options: { cacheName: 'fonts', expiration: { maxEntries: 20 } },
