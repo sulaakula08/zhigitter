@@ -170,16 +170,58 @@ function bindApply(root) {
 /* ================= Экраны ================= */
 const views = {};
 
+/* Быстрый расчёт на главной: польза в один клик, ещё до анкеты */
+let qpField = null;
+function quickPreview() {
+  qpField ??= S.profile?.field || 'it';
+  const cf = cashflow(MARKET[qpField], CITY, { ownHousing: false, course: 3 });
+  const tr = careerTrack(MARKET[qpField]);
+  const max = Math.max(Math.abs(cf.krg.y1), Math.abs(cf.ast.y1), 1);
+  const krgWins = cf.diff1 >= 0;
+  const row = (k) => `<div class="qp-row ${k}">
+      <div class="qp-row-head"><span>${i(k === 'krg' ? 'house' : 'plane')}${L(CITY[k])}</span><b data-num="${cf[k].y1}">${money(cf[k].y1, true)}</b></div>
+      <div class="qp-bar"><i style="--w:${(Math.max(cf[k].y1, 0) / max) * 100}%"></i></div>
+    </div>`;
+  return `
+    <div class="qp-head"><span class="qp-live"></span><b>${t('qp_title')}</b><span class="muted">· ${t('h_1')}</span></div>
+    <p class="qp-sub">${t('qp_sub')}</p>
+    <div class="qp-fields" role="group">${Object.entries(FIELDS).map(([k, f]) =>
+      `<button class="qp-f ${k === qpField ? 'on' : ''}" data-qpf="${k}" aria-pressed="${k === qpField}" title="${esc(L(f))}">${i(f.icon)}<span>${L(f)}</span></button>`).join('')}</div>
+    <div class="qp-rows">${row('krg')}${row('ast')}</div>
+    <p class="qp-cap muted">${t('qp_year')}</p>
+    <div class="qp-verdict ${krgWins ? 'krg' : 'ast'}">${i(krgWins ? 'trending-up' : 'info')}
+      <span><b>${t(krgWins ? 'qp_win_krg' : 'qp_win_ast', { sum: money(Math.abs(cf.diff1)) })}</b>${tr.leadCompetitionX > 1 ? `, ${t('qp_lead', { x: String(tr.leadCompetitionX).replace('.', ',') })}` : ''}.</span></div>
+    <a class="qp-more" href="#/start"><span><b>${t('qp_more')}</b><small>${t('qp_more_d')}</small></span>${i('arrow-right')}</a>`;
+}
+function bindQuickPreview(root) {
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-qpf]');
+    if (!b) return;
+    qpField = b.dataset.qpf;
+    const box = $('[data-qp]', root);
+    box.innerHTML = quickPreview();
+    createIcons({ icons: ICONS, root: box });
+    animateQp(box);
+  });
+}
+function animateQp(box) {
+  if (reduced) return;
+  $$('.qp-bar i', box).forEach((el) => animate(el, { width: ['0%', el.style.getPropertyValue('--w')] }, { duration: 0.8, ease: [0.2, 0.8, 0.2, 1] }));
+  $$('[data-num]', box).forEach((el) => {
+    const to = +el.dataset.num;
+    animate(0, to, { duration: 0.8, ease: [0.2, 0.8, 0.2, 1], onUpdate: (v) => (el.textContent = money(Math.round(v), true)) });
+  });
+}
+
 views.home = () => {
   const words = Object.values(TYPES).map(L).concat(Object.values(FIELDS).map(L));
-  const sample = [OPPS[0], OPPS[1], OPPS[2]];
   return `
   <section class="hero">
     <div class="blob b1"></div><div class="blob b2"></div>
     <div class="wrap hero-grid">
       <div>
         <span class="eyebrow">${t('hero_eyebrow')}</span>
-        <h1 class="display">${t('hero_title_1')}<br><span class="stroke">${t('hero_title_2')}</span> <span class="hl">${t('hero_title_3')}</span></h1>
+        <h1 class="display">${t('hero_title_1')} <span class="soft">${t('hero_title_2')}</span><br><span class="hl">${t('hero_title_3')}</span></h1>
         <p class="lead">${t('hero_sub')}</p>
         <div class="hero-ctas">
           <a class="btn btn-lime" href="#/start">${i('sparkles')}${t('cta_start')}${i('arrow-right')}</a>
@@ -192,9 +234,7 @@ views.home = () => {
           <span class="chip">${i('smartphone')}${t('chip_android')}</span>
         </div>
       </div>
-      <div class="sticker-stack" aria-hidden="true">
-        ${sample.map((o, n) => `<div class="sticker s${n + 1}">${typeTag(o.type)}<div class="t">${L(o.title)}</div><div class="muted" style="font-size:13px">${L(o.org)}</div></div>`).join('')}
-      </div>
+      <div class="qp" data-qp>${quickPreview()}</div>
     </div>
   </section>
   <div class="marquee" aria-hidden="true"><div class="marquee-track">
@@ -238,12 +278,14 @@ views.home = () => {
     <div class="note reveal">${i('heart')}<div><b>${t('honest_t')}</b><p>${t('honest_d')}</p></div></div>
   </section>`;
 };
-views.home.after = () => {
+views.home.after = (root) => {
+  bindQuickPreview(root);
   if (reduced) return;
   const big = $('[data-count]');
   if (big) animate(0, +big.dataset.count, { duration: 1.2, onUpdate: (v) => (big.textContent = Math.round(v)) });
   animate('.hero h1, .hero .lead, .hero-ctas, .chips', { opacity: [0, 1], y: [24, 0] }, { delay: stagger(0.08), duration: 0.6, ease: [0.2, 0.8, 0.2, 1] });
-  animate('.sticker', { opacity: [0, 1], scale: [0.85, 1] }, { delay: stagger(0.12, { startDelay: 0.25 }), duration: 0.5 });
+  animate('.qp', { opacity: [0, 1], y: [30, 0], rotate: [2, 0] }, { delay: 0.25, duration: 0.6, ease: [0.2, 0.8, 0.2, 1] });
+  animateQp($('[data-qp]', root));
 };
 
 /* ---------- Шаг 1. Анкета без регистрации (6 коротких шагов, ~30 секунд) ---------- */
@@ -409,14 +451,33 @@ views.analysis = () => {
   const vacsNow = plan.vacancyIds.map(vac).filter(Boolean);
   const topOpp = ctx.opps[0]?.opp;
   const a = ctx.amb;
+  const progsOk = ctx.programs.filter((x) => x.status !== 'no').length;
+  const goodVacs = ctx.vacs.filter((x) => x.score > 50).length;
+  const x = String(track.leadCompetitionX).replace('.', ',');
+  const tabs = [['money', 'wallet'], ['track', 'trending-up'], ['ben', 'gift'], ['plan', 'calendar'], ['vac', 'briefcase'], ['act', 'phone']];
   return `<div class="wrap analysis">
     <div class="page-head">
       <span class="eyebrow">${L(FIELDS[p.field])} · ${p.course} ${t('course')} · ${t('pr_' + p.priority)}</span>
       <h1 class="display">${t('an_title')}</h1><p>${t('an_sub')}</p>
-      <a class="btn btn-ghost btn-sm" style="margin-top:14px" href="#/start">${t('match_edit')}</a>
     </div>
 
-    <section class="panel reveal">
+    <section class="summary reveal">
+      <div class="summary-head"><h2 class="display">${i('sparkles')} ${t('sum_title')}</h2>
+        <a class="btn btn-ghost btn-sm" href="#/start">${i('refresh-cw')}${t('match_edit')}</a></div>
+      <div class="sum-grid">
+        <button class="sum-tile lime" data-jump="money"><span class="v">${money(Math.abs(diff))}</span><span class="l">${t(diff >= 0 ? 'sum_money_krg' : 'sum_money_ast', { h: hLabel })}</span></button>
+        <button class="sum-tile violet" data-jump="track"><span class="v">${t('sum_lead_v', { x })}</span><span class="l">${t('sum_lead')}</span></button>
+        <button class="sum-tile" data-jump="ben"><span class="v">${progsOk}</span><span class="l">${t('sum_progs')}</span></button>
+        <button class="sum-tile" data-jump="vac"><span class="v">${goodVacs}</span><span class="l">${t('sum_vacs')}</span></button>
+      </div>
+      <button class="btn btn-lime" data-jump="act">${i('phone')}${t('sum_cta')}${i('arrow-right')}</button>
+    </section>
+
+    <nav class="an-tabs" aria-label="${t('sum_title')}"><div class="an-tabs-in">
+      ${tabs.map(([k, ic]) => `<button data-jump="${k}" data-tab="${k}">${i(ic)}${t('tab_' + k)}</button>`).join('')}
+    </div></nav>
+
+    <section class="panel reveal" id="sec-money">
       <div class="panel-head">
         <h2 class="display h2s">${i('wallet')} ${t('net_title')}</h2>
         <div class="seg" role="group"><button data-h="1" class="${horizon === 1 ? 'on' : ''}">${t('h_1')}</button><button data-h="3" class="${horizon === 3 ? 'on' : ''}">${t('h_3')}</button></div>
@@ -427,8 +488,9 @@ views.analysis = () => {
       <label class="switch">${t('share_rent')}<input type="checkbox" data-share ${shareRent ? 'checked' : ''}></label>
     </section>
 
-    <section class="panel reveal">
+    <section class="panel reveal" id="sec-track">
       <h2 class="display h2s">${i('trending-up')} ${t('track_title')}</h2>
+      <div class="split"><div>
       <div class="cmp">
         <div class="cmp-row head"><span></span><span>${L(CITY.krg)}</span><span>${L(CITY.ast)}</span></div>
         ${[['tr_open', track.openKrg, track.openAst], ['tr_pervac', track.perVacKrg, track.perVacAst], ['tr_lead', track.perLeadKrg, track.perLeadAst], ['tr_years', track.leadYearsKrg, track.leadYearsAst]]
@@ -436,11 +498,13 @@ views.analysis = () => {
       </div>
       <div class="verdict alt">${i('rocket')}<b>${t('tr_x', { x: String(track.leadCompetitionX).replace('.', ',') })}</b></div>
       <p class="muted small">${t('tr_emp', { n: track.employers })}</p>
-      <h3 style="margin:18px 0 10px">${t('paths_in')}</h3>
-      <div class="paths-mini">${PATHS[p.field].map((x, n) => `<div class="pm"><span class="n">${n + 1}</span><span>${L(x)}</span><b>${fmt(x.salary)}</b></div>`).join('')}</div>
+      </div><div>
+      <h3 class="split-h">${t('paths_in')}</h3>
+      <div class="paths-mini">${PATHS[p.field].map((x, n) => `<div class="pm"><span class="n">${n + 1}</span><span>${L(x)}</span><b>${fmt(x.salary)} <small>${t('thousand')}</small></b></div>`).join('')}</div>
+      </div></div>
     </section>
 
-    <section class="panel reveal">
+    <section class="panel reveal" id="sec-ben">
       <h2 class="display h2s">${i('gift')} ${t('ben_title')}</h2>
       <div class="progs">${ctx.programs.map((x) => `<div class="prog ${x.status}">
         <span class="st">${t('st_' + x.status)}</span>
@@ -448,23 +512,26 @@ views.analysis = () => {
       <p class="muted small">${i('info')} ${t('ben_check', { link: 'gov.kz / enbek.kz' })}</p>
     </section>
 
-    <section class="panel reveal">
+    <section class="panel reveal" id="sec-plan">
       <div class="panel-head">
         <h2 class="display h2s">${i('calendar')} ${t('plan_title')}</h2>
         <span class="src ${plan.source}">${i(plan.source === 'ai' ? 'bot' : 'check')}${aiLoading ? t('plan_loading') : t(plan.source === 'ai' ? 'plan_ai' : 'plan_rules')}</span>
       </div>
+      <div class="split"><div>
       <ol class="timeline">${plan.months.map((m) => `<li><div class="tl-title">${esc(m.title)}</div><ul>${m.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></li>`).join('')}</ol>
       ${plan.source === 'rules' && !aiLoading ? `<button class="btn btn-ghost btn-sm" data-ai>${i('refresh-cw')}${t('plan_retry')}</button>` : ''}
-      <h3 style="margin:22px 0 10px">${i('triangle-alert')} ${t('risk_title')}</h3>
+      </div><div>
+      <h3 class="split-h">${i('triangle-alert')} ${t('risk_title')}</h3>
       <div class="risks">${plan.risks.map((r) => `<div class="risk"><p>${esc(r.risk)}</p><p class="fix"><b>${t('risk_fix')}:</b> ${esc(r.fix)}</p></div>`).join('')}</div>
+      </div></div>
     </section>
 
-    <section class="section">
+    <section class="section" id="sec-vac">
       <div class="row-head"><h2 class="display h2s">${i('briefcase')} ${t('vac_now')}</h2><a class="back-link" href="#/vacancies">${t('all_vac')}${i('arrow-right')}</a></div>
       <div class="grid-cards">${vacsNow.map((v) => vacCard(v, ctx.vacs.find((x) => x.vac.id === v.id))).join('')}</div>
     </section>
 
-    <section class="section action-block reveal">
+    <section class="section action-block reveal" id="sec-act">
       <h2 class="display">${t('act_title')}</h2>
       <p class="muted">${t('act_sub')}</p>
       <div class="actions2">
@@ -495,6 +562,12 @@ views.analysis.after = (root) => {
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.jump) {
+      const sec = $('#sec-' + b.dataset.jump, root);
+      const off = ($('.top')?.offsetHeight || 0) + ($('.an-tabs', root)?.offsetHeight || 0) + 12;
+      if (sec) scrollTo({ top: sec.getBoundingClientRect().top + scrollY - off, behavior: reduced ? 'auto' : 'smooth' });
+      return;
+    }
     if (b.dataset.h) { horizon = +b.dataset.h; render({ keepScroll: true }); }
     if (b.dataset.after) { S.after = +b.dataset.after; save(); render({ keepScroll: true }); toast(t('check_ok'), 'trending-up'); }
     if (b.dataset.ai !== undefined) { fetchAiPlan(S.profile, analysisCtx(S.profile)); render({ keepScroll: true }); }
@@ -503,7 +576,24 @@ views.analysis.after = (root) => {
   root.addEventListener('change', (e) => {
     if (e.target.matches('[data-share]')) { shareRent = e.target.checked; render({ keepScroll: true }); }
   });
+  // Подсветка текущего раздела во вкладках
+  const tabs = $$('[data-tab]', root);
+  if (!tabs.length || !('IntersectionObserver' in window)) return;
+  anObserver?.disconnect();
+  anObserver = new IntersectionObserver((entries) => {
+    for (const en of entries) {
+      if (!en.isIntersecting) continue;
+      const k = en.target.id.replace('sec-', '');
+      tabs.forEach((tb) => tb.classList.toggle('on', tb.dataset.tab === k));
+      // Прокручиваем только ленту вкладок, не страницу
+      const tb = $(`[data-tab="${k}"]`, root);
+      const bar = tb?.parentElement;
+      if (bar && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = tb.offsetLeft - (bar.clientWidth - tb.offsetWidth) / 2;
+    }
+  }, { rootMargin: '-35% 0px -60% 0px' });
+  $$('[id^="sec-"]', root).forEach((s) => anObserver.observe(s));
 };
+let anObserver = null;
 
 function openBooking(a) {
   const p = profileOr(a.field);
@@ -679,14 +769,16 @@ views.steps = () => {
   if (!S.steps.length) return `<div class="wrap"><div class="page-head"><h1 class="display">${t('steps_title')}</h1></div>
     <div class="empty">${i('route')}<p>${t('steps_empty')}</p><a class="btn btn-lime" href="${S.profile ? '#/analysis' : '#/start'}">${S.profile ? t('to_analysis') : t('cta_start')}${i('arrow-right')}</a></div></div>`;
   return `<div class="wrap">
-    <div class="page-head"><h1 class="display">${t('steps_title')}</h1><p>${t('steps_sub')}</p></div>
+    <div class="page-head"><h1 class="display">${t('steps_title')}</h1><p>${t('steps_sub')}</p>
+      <div class="steps-sum">${STATUSES.map((st) => `<span class="${st}"><b>${S.steps.filter((s) => STATUSES.indexOf(s.status) >= STATUSES.indexOf(st)).length}</b>${t('st_' + st)}</span>`).join('<i></i>')}</div></div>
     <div class="grid-cards">${S.steps.map((s, n) => {
       const info = stepInfo(s);
       if (!info) return '';
       return `<div class="card step-card reveal">
         <div class="card-top">${info.tag}<span class="code">${s.code}</span></div>
         <div><h3>${info.title}</h3><div class="org">${info.sub}</div></div>
-        <div class="tracker">${STATUSES.map((st) => `<button class="${st} ${STATUSES.indexOf(s.status) >= STATUSES.indexOf(st) ? 'on' : ''}" data-st="${st}" data-n="${n}">${st === 'done' ? i('party-popper') : ''}${t('st_' + st)}</button>`).join('')}</div>
+        <div class="tracker">${STATUSES.map((st) => `<button class="${st} ${STATUSES.indexOf(s.status) >= STATUSES.indexOf(st) ? 'on' : ''} ${STATUSES.indexOf(s.status) + 1 === STATUSES.indexOf(st) ? 'next' : ''}" data-st="${st}" data-n="${n}">${st === 'done' ? i('party-popper') : ''}${t('st_' + st)}</button>`).join('')}</div>
+        <p class="step-hint ${s.status}">${i(s.status === 'done' ? 'party-popper' : 'info')}${t('step_hint_' + s.status)}</p>
         ${s.status === 'done' ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;font-weight:600">${t('again_q')}
           <button class="pill ${s.again === true ? 'on' : ''}" data-again="1" data-n="${n}">${t('yes')}</button>
           <button class="pill ${s.again === false ? 'on' : ''}" data-again="0" data-n="${n}">${t('no')}</button></div>` : ''}
